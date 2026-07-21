@@ -1,9 +1,9 @@
 // ─── AccountCard ──────────────────────────────────────────────────────────────
 
+import { Colors, Fonts } from '@/constants/theme';
+import { CreditCard, Landmark, Wallet } from 'lucide-react-native';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Landmark, CreditCard, Wallet } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { StyleSheet, Text, View } from 'react-native';
 import type { Account } from '../../model/account.model';
 
 interface AccountCardProps {
@@ -57,16 +57,18 @@ export function AccountCard({ account, formatCurrency }: AccountCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 5,              // design spec
-    borderWidth: 1,
-    borderColor: '#E8E9EB',       // clean light border
+    // backgroundColor: '#FFFFFF',
+    // borderRadius: 5,              // design spec
+    borderBottomColor: '#e6e6e6',  // clean light border
+    borderBottomWidth: 0.2,
+    // borderWidth: 1,
+    // borderColor: '#E8E9EB',       // clean light border
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 16,          // 2×8
-    paddingHorizontal: 24,         // 24px horizontal to match global padding
-    marginBottom: 8,              // 1×8
+    paddingHorizontal: 0,         // 24px horizontal to match global padding
+    marginBottom: 2,              // 1×8
   },
   left: {
     flexDirection: 'row',
@@ -75,8 +77,8 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   iconContainer: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: 5,              // design spec
     backgroundColor: '#F3F4F6',   // clean light gray background
     justifyContent: 'center',

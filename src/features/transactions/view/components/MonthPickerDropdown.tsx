@@ -1,14 +1,14 @@
 // ─── MonthPickerDropdown ──────────────────────────────────────────────────────
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
   Modal,
   StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
 
 const MONTHS = [
   'January', 'February', 'March', 'April',
@@ -43,8 +43,9 @@ export function MonthPickerDropdown({
   return (
     <>
       <TouchableOpacity style={styles.pill} onPress={handleOpen} activeOpacity={0.75}>
-        <Text style={styles.pillText}>{label}</Text>
-        <ChevronDown size={14} color={Colors.dark.text} />
+        {/* <Text style={styles.pillText}>{label}</Text>
+        <ChevronDown size={14} color={Colors.dark.text} /> */}
+        <Calendar size={16} color={Colors.dark.text} />
       </TouchableOpacity>
 
       <Modal visible={visible} transparent animationType="fade">
@@ -103,17 +104,22 @@ export function MonthPickerDropdown({
 
 const styles = StyleSheet.create({
   pill: {
-    flexDirection: 'row',
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,                          // tight gap to keep pill compact
-    paddingHorizontal: 10,           // user spec: 10px left/right
-    paddingVertical: 6,              // user spec: 6px top/bottom
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    backgroundColor: '#FFFFFF',
+    // flexDirection: 'row',
+    // alignItems: 'center',
+    // gap: 4,                          // tight gap to keep pill compact
+    // paddingHorizontal: 10,           // user spec: 10px left/right
+    // paddingVertical: 6,              // user spec: 6px top/bottom
+    // borderRadius: 5,
+    // borderWidth: 1,
+    // borderColor: '#D1D5DB',
+    // backgroundColor: '#FFFFFF',
   },
   pillText: {
+    textTransform: 'uppercase',
     fontFamily: Fonts.sansSemiBold,
     fontSize: 10,                    // user spec: 10px
     color: Colors.dark.text,
@@ -124,18 +130,18 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     alignItems: 'flex-end',
     paddingTop: 80,
-    paddingRight: Spacing.two,     // 16
+    padding: Spacing.two,     // 16
   },
   pickerCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 5,               // design spec
     padding: Spacing.two,          // 16
-    width: 264,                    // 33×8
+    width: "100%",                    // 33×8
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
     shadowRadius: 16,
-    elevation: 8,
+    elevation: 0,
   },
   yearRow: {
     flexDirection: 'row',

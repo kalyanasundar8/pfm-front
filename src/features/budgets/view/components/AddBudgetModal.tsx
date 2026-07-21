@@ -1,20 +1,20 @@
 // ─── AddBudgetModal ───────────────────────────────────────────────────────────
 
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import type { Category } from '@/features/transactions/model/transaction.model';
+import { CategoryIcon } from '@/features/transactions/view/components/CategoryIcons';
+import { Check, X } from 'lucide-react-native';
 import React from 'react';
 import {
-  View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
+  View,
 } from 'react-native';
-import { X, Check } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { CategoryIcon } from '@/features/transactions/view/components/CategoryIcons';
-import type { Category } from '@/features/transactions/model/transaction.model';
-import { AnimatedModal } from '@/components/ui/animated-modal';
 
 interface AddBudgetModalProps {
   visible: boolean;
@@ -26,6 +26,8 @@ interface AddBudgetModalProps {
   limitAmount: string;
   setLimitAmount: (v: string) => void;
   submitting: boolean;
+  isEdit?: boolean;
+  lockCategory?: boolean;
 }
 
 export function AddBudgetModal({
@@ -38,82 +40,89 @@ export function AddBudgetModal({
   limitAmount,
   setLimitAmount,
   submitting,
+  isEdit = false,
+  lockCategory = false,
 }: AddBudgetModalProps) {
   return (
     <AnimatedModal visible={visible} onClose={onClose}>
       <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Set Budget Limit</Text>
-            <TouchableOpacity onPress={onClose}>
-              <X size={20} color={Colors.dark.text} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>{isEdit ? 'Edit Budget Limit' : 'Set Budget Limit'}</Text>
+          <TouchableOpacity onPress={onClose}>
+            <X size={20} color={Colors.dark.text} />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.form}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Category selection */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Select Category</Text>
+            <View style={styles.chips}>
+              {categories.map((cat) => {
+                const isSelected = selectedCategoryId === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    style={[styles.chip, isSelected && styles.chipSelected]}
+                    onPress={() => !lockCategory && setSelectedCategoryId(cat.id)}
+                    disabled={lockCategory}
+                    activeOpacity={lockCategory ? 1 : 0.8}
+                  >
+                    <CategoryIcon name={cat.icon} size={14} color={isSelected ? '#1A73E8' : '#6B7280'} />
+                    <Text style={styles.chipText}>{cat.name}</Text>
+                    {isSelected && <Check size={14} color="#1A73E8" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
 
-          <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-            {/* Category selection */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Select Category</Text>
-              <View style={styles.chips}>
-                {categories.map((cat) => {
-                  const isSelected = selectedCategoryId === cat.id;
-                  return (
-                    <TouchableOpacity
-                      key={cat.id}
-                      style={[styles.chip, isSelected && styles.chipSelected]}
-                      onPress={() => setSelectedCategoryId(cat.id)}
-                    >
-                      <CategoryIcon name={cat.icon} size={14} color={isSelected ? '#1A73E8' : '#6B7280'} />
-                      <Text style={styles.chipText}>{cat.name}</Text>
-                      {isSelected && <Check size={14} color="#1A73E8" />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+          {/* Limit input */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Budget Limit (INR)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 5000"
+              placeholderTextColor={Colors.dark.textSecondary}
+              keyboardType="numeric"
+              value={limitAmount}
+              onChangeText={setLimitAmount}
+            />
+          </View>
+        </ScrollView>
 
-            {/* Limit input */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Budget Limit (INR)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 5000"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                value={limitAmount}
-                onChangeText={setLimitAmount}
-              />
-            </View>
-
-            {/* Submit */}
-            <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={onSubmit}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitText}>Save Budget Limit</Text>
-              )}
-            </TouchableOpacity>
-          </ScrollView>
+        {/* Sticky footer — always visible per Android guidelines */}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={onSubmit}
+            disabled={submitting}
+          >
+            {submitting ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitText}>{isEdit ? 'Update Budget Limit' : 'Save Budget Limit'}</Text>
+            )}
+          </TouchableOpacity>
         </View>
+      </View>
     </AnimatedModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 5,       // design spec: 5px
-    borderTopRightRadius: 5,      // design spec: 5px
-    maxHeight: '92%',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    maxHeight: '90%',
+    width: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -131,7 +140,17 @@ const styles = StyleSheet.create({
   form: {
     padding: Spacing.two,         // 16
     gap: Spacing.two,             // 16
-    paddingBottom: Spacing.five,  // 40
+    paddingBottom: Spacing.two,
+  },
+  scroll: {
+    flexShrink: 1,
+  },
+  footer: {
+    padding: Spacing.two,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: Colors.dark.backgroundElement,
   },
   fieldGroup: {
     gap: 8,                       // 1×8

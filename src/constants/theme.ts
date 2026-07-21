@@ -22,7 +22,7 @@ export const Colors = {
   },
   dark: {
     text: "#000000",
-    background: "#F9F9FB",
+    background: "#fdfdfd",
     backgroundElement: "#FFFFFF",
     backgroundSelected: "#F1F2F5",
     textSecondary: "#6B7280",
@@ -53,15 +53,15 @@ export const Fonts = {
       ? "Instrument Sans, sans-serif"
       : "InstrumentSans_700Bold",
 
-  // Fraunces — currency / number display
+  // JetBrains Mono — currency / number display
   numbers:
     Platform.OS === "web"
-      ? "Fraunces, Georgia, serif"
-      : "Fraunces_400Regular",
+      ? "JetBrains Mono, monospace"
+      : "JetBrainsMono_400Regular",
   numbersBold:
     Platform.OS === "web"
-      ? "Fraunces, Georgia, serif"
-      : "Fraunces_700Bold",
+      ? "JetBrains Mono, monospace"
+      : "JetBrainsMono_700Bold",
 };
 
 /**
@@ -79,17 +79,44 @@ export const Fonts = {
  * Border radius is NOT derived from spacing — see borderRadius below.
  */
 export const Spacing = {
-  one:   8,   // 1×8
-  two:   16,  // 2×8
-  three: 24,  // 3×8
-  four:  32,  // 4×8
-  five:  40,  // 5×8
-  six:   48,  // 6×8
-  eight: 64,  // 8×8
+  one: 8, // 1×8
+  two: 16, // 2×8
+  three: 24, // 3×8
+  four: 32, // 4×8
+  five: 40, // 5×8
+  six: 48, // 6×8
+  eight: 64, // 8×8
   /** 5 px — applied to every non-circular element per design spec */
-  borderRadiusCard:    5,
+  borderRadiusCard: 5,
   borderRadiusElement: 5,
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+export const ButtonSystem = {
+  primary: {
+    backgroundColor: Colors.dark.blue,
+    borderRadius: Spacing.borderRadiusElement,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  primaryText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  fab: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.dark.blue,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+} as const;

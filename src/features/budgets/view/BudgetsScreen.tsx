@@ -1,21 +1,20 @@
-import React, { useEffect, useCallback } from 'react';
+import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { MonthPickerDropdown } from '@/features/transactions/view/components/MonthPickerDropdown';
+import { useFocusEffect } from 'expo-router';
+import { Plus, Sliders } from 'lucide-react-native';
+import React, { useCallback, useEffect } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
   ScrollView,
+  StyleSheet,
+  Text,
   TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { Menu, Plus, Sliders } from 'lucide-react-native';
-import { Colors, Fonts, Spacing, BottomTabInset } from '@/constants/theme';
 import { useBudgetViewModel } from '../viewmodel/useBudgetViewModel';
-import { useUiStore } from '@/store/ui';
-import { MonthPickerDropdown } from '@/features/transactions/view/components/MonthPickerDropdown';
-import { BudgetProgressCard } from './components/BudgetProgressCard';
 import { AddBudgetModal } from './components/AddBudgetModal';
+import { BudgetProgressCard } from './components/BudgetProgressCard';
 
 export function BudgetsScreen() {
   const vm = useBudgetViewModel();
@@ -42,6 +41,7 @@ export function BudgetsScreen() {
   // Calculate overall metrics
   const totalLimit = vm.budgets.reduce((sum, b) => sum + b.limit_amount, 0);
   const totalSpent = vm.budgets.reduce((sum, b) => sum + b.spent_amount, 0);
+  const overallPercent = totalLimit > 0 ? Math.min((totalSpent / totalLimit) * 100, 100) : 0;
 
   const formatNoDecimal = (paisa: number) =>
     '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(paisa);
@@ -50,20 +50,31 @@ export function BudgetsScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* ── Navbar ────────────────────────────────────────────────────────── */}
       <View style={styles.navbar}>
-        <TouchableOpacity style={styles.navIconBtn} onPress={() => useUiStore.getState().setSidebarOpen(true)}>
-          <Menu size={22} color={Colors.dark.text} />
-        </TouchableOpacity>
-        <MonthPickerDropdown
-          selectedPeriod={vm.selectedPeriod}
-          onSelect={vm.setSelectedPeriod}
-          label={vm.periodLabel}
-        />
+        {/* Left: avatar + name */}
+        <View style={styles.navLeft}>
+          <Text style={styles.navbarTitle}>Budgets</Text>
+        </View>
+
+        {/* Right: reports + filter icons */}
+        <View style={styles.navRight}>
+          {/* Center: month picker */}
+          <MonthPickerDropdown
+            selectedPeriod={vm.selectedPeriod}
+            onSelect={vm.setSelectedPeriod}
+            label={vm.periodLabel}
+          />
+        </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* ── Overview Panel ─────────────────────────────────────────────── */}
         <View style={styles.overviewSection}>
-          <Text style={styles.overviewLabel}>Overall Budget Status</Text>
+          <View style={styles.overviewHeaderRow}>
+            <Text style={styles.overviewLabel}>Overall Budget Status</Text>
+            <Text style={[styles.overviewPercent, totalSpent > totalLimit && styles.overviewPercentOver]}>
+              {Math.round(overallPercent)}%
+            </Text>
+          </View>
           <Text style={styles.overviewStats}>
             {formatNoDecimal(totalSpent)} spent of {formatNoDecimal(totalLimit)} limit
           </Text>
@@ -100,7 +111,13 @@ export function BudgetsScreen() {
             </View>
           ) : (
             vm.budgets.map((b) => (
-              <BudgetProgressCard key={b.id} budget={b} />
+              <TouchableOpacity
+                key={b.id}
+                activeOpacity={0.85}
+                onPress={() => vm.openEditBudget(b)}
+              >
+                <BudgetProgressCard budget={b} />
+              </TouchableOpacity>
             ))
           )}
 
@@ -125,6 +142,8 @@ export function BudgetsScreen() {
         limitAmount={vm.limitAmount}
         setLimitAmount={vm.setLimitAmount}
         submitting={vm.submitting}
+        isEdit={!!vm.editingBudgetId}
+        lockCategory={!!vm.editingBudgetId}
       />
     </SafeAreaView>
   );
@@ -145,24 +164,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,          // user spec: 24px
-    paddingVertical: 14,
+    paddingHorizontal: 16,          // user spec: 24px
+    paddingVertical: 8,
     backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
+    borderBottomWidth: 0.2
   },
-  navIconBtn: {
-    width: 32,
-    height: 32,
-    justifyContent: 'center',
+  navLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  navbarTitle: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 16,
+    color: Colors.dark.text,
+  },
+  navRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   overviewSection: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
     paddingHorizontal: 24,          // user spec: 24px
-    paddingTop: 24,
-    paddingBottom: 24,
+    paddingTop: 16,
+    paddingBottom: 16,
+  },
+  overviewHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   overviewLabel: {
     fontFamily: Fonts.sansMedium,
@@ -170,11 +205,19 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     marginBottom: 4,
   },
+  overviewPercent: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 12,
+    color: Colors.dark.blue,
+  },
+  overviewPercentOver: {
+    color: Colors.dark.red,
+  },
   overviewStats: {
     fontFamily: Fonts.sansBold,
-    fontSize: 18,
+    fontSize: 16,
     color: Colors.dark.text,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   progressBarBg: {
     height: 8,
@@ -193,8 +236,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.red,
   },
   listSection: {
-    paddingHorizontal: 24,          // user spec: 24px
-    paddingTop: 24,
+    paddingHorizontal: 16,          // user spec: 24px
+    paddingTop: 16,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -204,7 +247,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: Fonts.sansBold,
-    fontSize: 15,
+    fontSize: 12,
     color: Colors.dark.text,
   },
   limitCount: {
@@ -242,31 +285,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   emptyBtn: {
-    backgroundColor: '#1A73E8',     // Brand blue primary button style
+    ...ButtonSystem.primary,
     paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 5,                // design spec: 5px
     marginTop: 4,
   },
   emptyBtnText: {
-    fontFamily: Fonts.sansBold,
+    ...ButtonSystem.primaryText,
     fontSize: 13,
-    color: '#FFFFFF',
   },
   fab: {
     position: 'absolute',
-    bottom: 24,
+    bottom: BottomTabInset,
     right: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,               // fab remains circular (radius stays 28)
-    backgroundColor: '#1A73E8',     // Brand blue FAB color
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
+    ...ButtonSystem.fab,
   },
 });

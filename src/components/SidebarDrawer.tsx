@@ -11,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   Platform,
   Easing,
+  ScrollView,
 } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useAuthStore } from '@/store/auth';
@@ -27,12 +28,14 @@ import {
   BarChart3,
 } from 'lucide-react-native';
 
+
 const { width } = Dimensions.get('window');
 const SIDEBAR_WIDTH = Math.min(width * 0.78, 300);
 
 export function SidebarDrawer() {
   const { sidebarOpen, setSidebarOpen } = useUiStore();
-  const { identifier, logout } = useAuthStore();
+  const { savedIdentifier, user, logout } = useAuthStore();
+  const displayIdentifier = user?.name || user?.email || user?.phone || savedIdentifier;
   const router = useRouter();
   const segments = useSegments();
 
@@ -43,42 +46,30 @@ export function SidebarDrawer() {
   useEffect(() => {
     if (sidebarOpen) {
       setVisible(true);
+      animValue.setValue(0);
       Animated.timing(animValue, {
         toValue: 1,
-        duration: 300,
+        duration: 250,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
     } else {
       Animated.timing(animValue, {
         toValue: 0,
-        duration: 250,
-        easing: Easing.inOut(Easing.ease),
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
-        if (finished) {
-          setVisible(false);
-        }
+        if (finished) setVisible(false);
       });
     }
-  }, [sidebarOpen, animValue]);
+  }, [sidebarOpen]);
 
   if (!visible) return null;
 
   // Intercept segment routing highlights
   const currentTab = segments[0] || 'index';
 
-  const navigateTo = (path: '/' | '/accounts' | '/budgets' | '/analytics' | '/profile') => {
-    setSidebarOpen(false);
-    router.push(path);
-  };
-
-  const handleLogout = async () => {
-    setSidebarOpen(false);
-    await logout();
-  };
-
-  // Interpolations
   const translateX = animValue.interpolate({
     inputRange: [0, 1],
     outputRange: [-SIDEBAR_WIDTH, 0],
@@ -88,6 +79,23 @@ export function SidebarDrawer() {
     inputRange: [0, 1],
     outputRange: [0, 0.4],
   });
+
+  const handleNav = (path: string) => {
+    setSidebarOpen(false);
+    // Timeout gives drawer animation time to close before route transition
+    setTimeout(() => {
+      router.push(path as any);
+    }, 150);
+  };
+  const navigateTo = handleNav;
+
+  const handleLogout = () => {
+    setSidebarOpen(false);
+    setTimeout(() => {
+      logout();
+      router.replace('/auth');
+    }, 150);
+  };
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -103,12 +111,12 @@ export function SidebarDrawer() {
           <View style={styles.userInfo}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>
-                {identifier ? identifier.substring(0, 2).toUpperCase() : 'U'}
+                {displayIdentifier ? displayIdentifier.substring(0, 2).toUpperCase() : 'U'}
               </Text>
             </View>
             <View style={styles.userMeta}>
               <Text style={styles.userName} numberOfLines={1}>
-                {identifier || 'User'}
+                {displayIdentifier || 'User'}
               </Text>
               <Text style={styles.userRole}>Personal Tier</Text>
             </View>
@@ -199,7 +207,7 @@ export function SidebarDrawer() {
   );
 }
 
-import { ScrollView } from 'react-native';
+
 
 const styles = StyleSheet.create({
   overlay: {

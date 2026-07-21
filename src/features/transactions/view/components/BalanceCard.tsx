@@ -7,9 +7,9 @@
 //  [INCOME]       [EXPENSE]      [TRANSFER]
 //  [₹ 30,000.00]  [₹ 30,000.00]  [₹ 30,000.00]
 
+import { Colors, Fonts } from '@/constants/theme';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { StyleSheet, Text, View } from 'react-native';
 
 interface BalanceCardProps {
   totalBalance: number;
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,             // 14px top and bottom padding (reduced from 18px)
+    paddingVertical: 12,             // 14px top and bottom padding (reduced from 18px)
     paddingHorizontal: 16,
     borderBottomColor: "#ebebebff",
     borderBottomWidth: 1,

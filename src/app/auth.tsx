@@ -42,10 +42,6 @@ export default function AuthScreen() {
   // Resend Timer State
   const [resendTimer, setResendTimer] = useState(30);
 
-  // SMS Auto-Verify Simulation Bottom Sheet
-  const [showSmsModal, setShowSmsModal] = useState(false);
-  const [smsAllowed, setSmsAllowed] = useState<boolean | null>(null);
-
   // Focus tracking for premium Notion style outline
   const [isFocused, setIsFocused] = useState(false);
 
@@ -58,13 +54,6 @@ export default function AuthScreen() {
       setIdentifier(savedIdentifier);
     }
   }, [initialStep, savedIdentifier]);
-
-  // Trigger SMS authorization bottom sheet when entering OTP step
-  useEffect(() => {
-    if (step === 'otp' && smsAllowed === null) {
-      setShowSmsModal(true);
-    }
-  }, [step, smsAllowed]);
 
   // Countdown timer for Resend OTP
   useEffect(() => {
@@ -84,7 +73,6 @@ export default function AuthScreen() {
     if (step === 'otp') {
       setStep('identify');
       setOtp('');
-      setSmsAllowed(null);
     } else if (step === 'set-pin') {
       setStep('otp');
       setPinState('');
@@ -131,23 +119,8 @@ export default function AuthScreen() {
 
     if (result.success) {
       setResendTimer(30); // Initialize timer
-      setSmsAllowed(null); // Reset authorization modal choice
-      if (result.otp) {
-        setOtp(result.otp);
-        Alert.alert('OTP Sent (Dev Mode)', `Your OTP code is: ${result.otp}`, [
-          {
-            text: 'Continue',
-            onPress: () => {
-              setStep('otp');
-            },
-          },
-        ]);
-      } else {
-        setOtp('');
-        Alert.alert('OTP Sent', `A 6-digit secure code has been sent to ${input}.`, [
-          { text: 'Continue', onPress: () => setStep('otp') },
-        ]);
-      }
+      setOtp('');
+      setStep('otp');
     }
   };
 
@@ -158,29 +131,15 @@ export default function AuthScreen() {
     setLoading(false);
     if (result.success) {
       setResendTimer(30); // Reset timer
-      setSmsAllowed(null); // Reset choice
       setOtp('');
-      if (result.otp) {
-        setOtp(result.otp);
-        Alert.alert('OTP Resent (Dev Mode)', `Your new OTP code is: ${result.otp}`, [
-          {
-            text: 'Continue',
-            onPress: () => {
-              // Wait for step transition trigger
-            },
-          },
-        ]);
-      } else {
-        Alert.alert('OTP Sent', `A new 6-digit secure code has been sent to ${identifier.trim()}.`);
-      }
     }
   };
 
-  // Auto-verify OTP when 6th digit is typed if SMS auto-detect is enabled
+  // Auto-verify OTP when 6th digit is entered
   const handleOtpChange = (text: string) => {
     const cleaned = text.replace(/[^0-9]/g, '');
     setOtp(cleaned);
-    if (smsAllowed !== false && cleaned.length === 6) {
+    if (cleaned.length === 6) {
       autoVerifyOtp(cleaned);
     }
   };
@@ -258,7 +217,6 @@ export default function AuthScreen() {
             onPress: () => {
               setStep('otp');
               setResendTimer(30);
-              setSmsAllowed(null);
             },
           },
         ]);
@@ -269,7 +227,6 @@ export default function AuthScreen() {
             onPress: () => {
               setStep('otp');
               setResendTimer(30);
-              setSmsAllowed(null);
             }
           },
         ]);
@@ -374,6 +331,9 @@ export default function AuthScreen() {
                     value={otp}
                     onChangeText={handleOtpChange}
                     keyboardType="number-pad"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
                     maxLength={6}
                     autoFocus
                     onFocus={() => setIsFocused(true)}
@@ -476,20 +436,18 @@ export default function AuthScreen() {
 
             {step === 'otp' && (
               <View style={styles.otpBottomContainer}>
-                {smsAllowed === false && (
-                  <TouchableOpacity
-                    style={[styles.primaryButton, { marginBottom: Spacing.two }]}
-                    onPress={() => autoVerifyOtp(otp)}
-                    disabled={loading || otp.length !== 6}
-                    activeOpacity={0.9}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.primaryButtonText}>Verify Code</Text>
-                    )}
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity
+                  style={[styles.primaryButton, { marginBottom: Spacing.two }]}
+                  onPress={() => autoVerifyOtp(otp)}
+                  disabled={loading || otp.length !== 6}
+                  activeOpacity={0.9}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Verify Code</Text>
+                  )}
+                </TouchableOpacity>
 
                 {resendTimer > 0 ? (
                   <View style={styles.textLink}>
@@ -526,55 +484,6 @@ export default function AuthScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      {/* SMS Permissions Bottom Sheet */}
-      <Modal
-        visible={showSmsModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowSmsModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Sheet Drag Handle */}
-            <View style={styles.modalHandle} />
-
-            <View style={styles.modalIconContainer}>
-              <Ionicons name="chatbubble-ellipses-outline" size={32} color="#1A73E8" />
-            </View>
-
-            <Text style={styles.modalTitle}>Allow Message Access</Text>
-            <Text style={styles.modalDescription}>
-              PFM needs permission to scan incoming text messages to automatically detect and verify your secure 6-digit verification code.
-            </Text>
-
-            <View style={styles.modalButtonsContainer}>
-              <TouchableOpacity
-                style={styles.modalPrimaryButton}
-                onPress={() => {
-                  setSmsAllowed(true);
-                  setShowSmsModal(false);
-                  if (otp && otp.length === 6) {
-                    autoVerifyOtp(otp);
-                  }
-                }}
-              >
-                <Text style={styles.modalPrimaryButtonText}>Allow Access</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSecondaryButton}
-                onPress={() => {
-                  setSmsAllowed(false);
-                  setShowSmsModal(false);
-                  setOtp(''); // Reset to let them type manually
-                }}
-              >
-                <Text style={styles.modalSecondaryButtonText}>Don't Allow</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }

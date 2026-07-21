@@ -1,18 +1,18 @@
 // ─── FilterModal (Notion-Styled Advanced Search Filters) ─────────────────────
 
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Filter, X } from 'lucide-react-native';
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
   ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { X, Calendar, Filter } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
 import type { Category } from '../../model/transaction.model';
-import { AnimatedModal } from '@/components/ui/animated-modal';
 
 interface FilterModalProps {
   visible: boolean;
@@ -50,116 +50,114 @@ export function FilterModal({
   return (
     <AnimatedModal visible={visible} onClose={onClose}>
       <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerTitleContainer}>
-              <Filter size={18} color={Colors.dark.text} />
-              <Text style={styles.title}>Filter Transactions</Text>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerTitleContainer}>
+            <Filter size={18} color={Colors.dark.text} />
+            <Text style={styles.title}>Filter Transactions</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity onPress={onClearAll} style={styles.clearBtn}>
+              <Text style={styles.clearBtnText}>Clear All</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+              <X size={20} color={Colors.dark.text} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {/* 1. Date Range Filter */}
+          <Text style={styles.sectionLabel}>Date Range (YYYY-MM-DD)</Text>
+          <View style={styles.row}>
+            <View style={styles.inputCol}>
+              <Text style={styles.inputLabel}>Start Date</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={Colors.dark.textSecondary}
+                value={startDate}
+                onChangeText={setStartDate}
+              />
             </View>
-            <View style={styles.headerRight}>
-              <TouchableOpacity onPress={onClearAll} style={styles.clearBtn}>
-                <Text style={styles.clearBtnText}>Clear All</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <X size={20} color={Colors.dark.text} />
-              </TouchableOpacity>
+            <View style={styles.inputCol}>
+              <Text style={styles.inputLabel}>End Date</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={Colors.dark.textSecondary}
+                value={endDate}
+                onChangeText={setEndDate}
+              />
             </View>
           </View>
 
-          <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-            {/* 1. Date Range Filter */}
-            <Text style={styles.sectionLabel}>Date Range (YYYY-MM-DD)</Text>
-            <View style={styles.row}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>Start Date</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={Colors.dark.textSecondary}
-                  value={startDate}
-                  onChangeText={setStartDate}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>End Date</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={Colors.dark.textSecondary}
-                  value={endDate}
-                  onChangeText={setEndDate}
-                />
-              </View>
+          {/* 2. Amount Range Filter */}
+          <Text style={styles.sectionLabel}>Amount Range (INR)</Text>
+          <View style={styles.row}>
+            <View style={styles.inputCol}>
+              <Text style={styles.inputLabel}>Min Amount</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 500"
+                placeholderTextColor={Colors.dark.textSecondary}
+                keyboardType="numeric"
+                value={minAmount}
+                onChangeText={setMinAmount}
+              />
             </View>
-
-            {/* 2. Amount Range Filter */}
-            <Text style={styles.sectionLabel}>Amount Range (INR)</Text>
-            <View style={styles.row}>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>Min Amount</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. 500"
-                  placeholderTextColor={Colors.dark.textSecondary}
-                  keyboardType="numeric"
-                  value={minAmount}
-                  onChangeText={setMinAmount}
-                />
-              </View>
-              <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>Max Amount</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. 1000"
-                  placeholderTextColor={Colors.dark.textSecondary}
-                  keyboardType="numeric"
-                  value={maxAmount}
-                  onChangeText={setMaxAmount}
-                />
-              </View>
+            <View style={styles.inputCol}>
+              <Text style={styles.inputLabel}>Max Amount</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 1000"
+                placeholderTextColor={Colors.dark.textSecondary}
+                keyboardType="numeric"
+                value={maxAmount}
+                onChangeText={setMaxAmount}
+              />
             </View>
+          </View>
 
-            {/* 3. Category Filter */}
-            <Text style={styles.sectionLabel}>Category</Text>
-            <View style={styles.categoryGrid}>
-              {categories.map((cat) => {
-                const isSelected = selectedFilterCategoryId === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
-                    onPress={() => setSelectedFilterCategoryId(isSelected ? '' : cat.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.categoryChipText, isSelected && styles.categoryChipTextSelected]}>
-                      {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+          {/* 3. Category Filter */}
+          <Text style={styles.sectionLabel}>Category</Text>
+          <View style={styles.categoryGrid}>
+            {categories.map((cat) => {
+              const isSelected = selectedFilterCategoryId === cat.id;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
+                  onPress={() => setSelectedFilterCategoryId(isSelected ? '' : cat.id)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.categoryChipText, isSelected && styles.categoryChipTextSelected]}>
+                    {cat.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ScrollView>
 
-            {/* Apply Action */}
-            <TouchableOpacity style={styles.applyBtn} onPress={onClose}>
-              <Text style={styles.applyText}>Apply Filters</Text>
-            </TouchableOpacity>
-          </ScrollView>
+        {/* Sticky footer — always visible per Android guidelines */}
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.applyBtn} onPress={onClose}>
+            <Text style={styles.applyText}>Apply Filters</Text>
+          </TouchableOpacity>
         </View>
+      </View>
     </AnimatedModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 5,         // design spec: 5px
-    borderTopRightRadius: 5,        // design spec: 5px
-    maxHeight: '80%',
+    borderTopLeftRadius: 16,        // Material Design bottom sheet
+    borderTopRightRadius: 16,
+    maxHeight: '75%',
+    width: '100%',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
@@ -204,6 +202,17 @@ const styles = StyleSheet.create({
   form: {
     padding: Spacing.two,
     gap: Spacing.two,
+    paddingBottom: Spacing.two,
+  },
+  scroll: {
+    flexShrink: 1,
+  },
+  footer: {
+    padding: Spacing.two,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: Colors.dark.backgroundElement,
   },
   sectionLabel: {
     fontFamily: Fonts.sansBold,
@@ -268,11 +277,9 @@ const styles = StyleSheet.create({
   applyBtn: {
     backgroundColor: '#1A73E8',     // Brand blue primary style
     height: 44,
-    borderRadius: 5,                // design spec: 5px
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: Spacing.three,
   },
   applyText: {
     fontFamily: Fonts.sansBold,

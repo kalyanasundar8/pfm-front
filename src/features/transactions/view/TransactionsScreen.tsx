@@ -1,33 +1,35 @@
-import React, { useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  ScrollView,
-  Platform,
-} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { Menu, Plus } from 'lucide-react-native';
-import { Colors, Fonts, Spacing, BottomTabInset } from '@/constants/theme';
-import { useTransactionViewModel } from '../viewmodel/useTransactionViewModel';
+import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
 import { requestSmsPermission } from '@/utils/sms-auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { BarChart3, Plus, SlidersHorizontal } from 'lucide-react-native';
+import React, { useCallback, useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTransactionViewModel } from '../viewmodel/useTransactionViewModel';
 
-import { BalanceCard } from './components/BalanceCard';
-import { MonthPickerDropdown } from './components/MonthPickerDropdown';
-import { SearchBar } from './components/SearchBar';
-import { TransactionGroup } from './components/TransactionGroup';
-import { AddTransactionModal } from './components/AddTransactionModal';
 import { AddAccountModal } from '@/features/accounts/view/components/AddAccountModal';
 import { AddCategoryModal } from './components/AddCategoryModal';
+import { AddTransactionModal } from './components/AddTransactionModal';
+import { BalanceCard } from './components/BalanceCard';
 import { FilterModal } from './components/FilterModal';
+import { MonthPickerDropdown } from './components/MonthPickerDropdown';
+import { TransactionGroup } from './components/TransactionGroup';
 
 export default function TransactionsScreen() {
   const vm = useTransactionViewModel();
+  const router = useRouter();
+  const { user } = useAuthStore();
 
   useFocusEffect(
     useCallback(() => {
@@ -69,18 +71,48 @@ export default function TransactionsScreen() {
     0
   );
 
+  const displayName = user?.name ?? 'User';
+  const initials = displayName
+    .split(' ')
+    .map((w: string) => w[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* ── Navbar ────────────────────────────────────────────────────────── */}
       <View style={styles.navbar}>
-        <TouchableOpacity style={styles.navIconBtn} onPress={() => useUiStore.getState().setSidebarOpen(true)}>
-          <Menu size={22} color={Colors.dark.text} />
-        </TouchableOpacity>
-        <MonthPickerDropdown
-          selectedPeriod={vm.selectedPeriod}
-          onSelect={vm.setSelectedPeriod}
-          label={vm.periodLabel}
-        />
+        {/* Left: avatar + name */}
+        <View style={styles.navLeft}>
+          <TouchableOpacity
+            style={styles.avatarCircle}
+            onPress={() => router.push('/profile')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.avatarText}>{initials}</Text>
+          </TouchableOpacity>
+          {/* <Text style={styles.navUserName} numberOfLines={1}>{displayName}</Text> */}
+        </View>
+
+        {/* Right: reports + filter icons */}
+        <View style={styles.navRight}>
+          {/* Center: month picker */}
+          <MonthPickerDropdown
+            selectedPeriod={vm.selectedPeriod}
+            onSelect={vm.setSelectedPeriod}
+            label={vm.periodLabel}
+          />
+          <TouchableOpacity style={styles.navIconBtn} onPress={() => router.push('/analytics')}>
+            <BarChart3 size={18} color={Colors.dark.text} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.navIconBtn}
+            onPress={() => useUiStore.getState().setFilterModalVisible(true)}
+          >
+            <SlidersHorizontal size={18} color={Colors.dark.text} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -96,14 +128,8 @@ export default function TransactionsScreen() {
           />
         </View>
 
-        {/* ── Gray section: search + list ──────────────────────────────── */}
+        {/* ── Gray section: list ──────────────────────────────────────── */}
         <View style={styles.graySection}>
-          <SearchBar
-            value={vm.search}
-            onChangeText={vm.setSearch}
-            onFilterPress={() => vm.setFilterModalVisible(true)}
-          />
-
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Transactions</Text>
             <Text style={styles.sectionCount}>{totalTxCount} Transactions</Text>
@@ -112,20 +138,24 @@ export default function TransactionsScreen() {
           {vm.groupedTransactions.length === 0 ? (
             <Text style={styles.empty}>No transactions found.</Text>
           ) : (
-            vm.groupedTransactions.map((group) => (
-              <TransactionGroup
-                key={group.dateKey}
-                group={group}
-                formatCurrency={vm.formatCurrency}
-                defaultExpanded
-                onItemPress={vm.openEditModal}
-              />
-            ))
+            <>
+              {vm.groupedTransactions.map((group) => (
+                <TransactionGroup
+                  key={group.dateKey}
+                  group={group}
+                  formatCurrency={vm.formatCurrency}
+                  defaultExpanded
+                  onItemPress={vm.openEditModal}
+                />
+              ))}
+              <Text style={styles.caughtUpText}>YOU&apos;RE CAUGHT UP ALL</Text>
+            </>
           )}
 
           <View style={{ height: BottomTabInset + Spacing.five }} />
         </View>
       </ScrollView>
+
       {/* ── FAB (borderRadius stays 28 to remain circular) ────────────── */}
       <TouchableOpacity style={styles.fab} onPress={vm.openModal}>
         <Plus size={26} color="#FFFFFF" />
@@ -209,7 +239,7 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background, // Match signup page background (#F9F9FB)
+    backgroundColor: Colors.dark.background,
   },
   loader: {
     flex: 1,
@@ -221,37 +251,70 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,          // user spec: 24px
-    paddingVertical: 8,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: '#FFFFFF',
-    borderBottomColor: "#ebebebff",
-    borderBottomWidth: 1
+    borderBottomColor: '#ebebebff',
+    borderBottomWidth: 1,
+  },
+  navLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  avatarCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#1A73E8',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13,
+    color: '#FFFFFF',
+  },
+  navUserName: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14,
+    color: Colors.dark.text,
+    flexShrink: 1,
+  },
+  navRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   navIconBtn: {
-    width: 40,                      // 5×8
-    height: 40,                     // 5×8
+    width: 40,
+    height: 40,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   whiteSection: {
     backgroundColor: '#FFFFFF',
     paddingBottom: 0,
   },
   graySection: {
-    backgroundColor: Colors.dark.background, // Match signup page background (#F9F9FB)
-    paddingHorizontal: 0,          // user spec: 24px
-    paddingTop: 0,                  // let SearchBar handle top padding (24px)
+    backgroundColor: Colors.dark.background,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     flex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.one,      // 8
-    paddingHorizontal: 16
+    paddingTop: Spacing.two,
+    marginBottom: Spacing.one,
+    paddingHorizontal: 16,
   },
   sectionTitle: {
     fontFamily: Fonts.sansBold,
-    fontSize: 17,
+    fontSize: 12,
     color: Colors.dark.text,
   },
   sectionCount: {
@@ -264,39 +327,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.dark.textSecondary,
     textAlign: 'center',
-    marginTop: Spacing.four,        // 32
+    marginTop: Spacing.four,
   },
-  // FAB must stay circular (borderRadius = half of width/height = 28)
+  caughtUpText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
+    opacity: 0.7,
+    textAlign: 'center',
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
+  },
   fab: {
     position: 'absolute',
-    right: Spacing.two,             // 16
-    bottom: 80,
-    width: 56,                      // 7×8
-    height: 56,                     // 7×8
-    borderRadius: 28,               // keeps it circular — exception to 5px rule
-    backgroundColor: '#1A73E8',     // Match signup page primary blue theme
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  searchFilterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  filterIconButton: {
-    backgroundColor: '#FFFFFF',
-    width: 44,
-    height: 44,
-    borderRadius: 5,              // design spec: 5px
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    right: Spacing.two,
+    bottom: BottomTabInset,
+    ...ButtonSystem.fab,
   },
 });

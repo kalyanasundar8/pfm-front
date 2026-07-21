@@ -1,23 +1,23 @@
 // ─── CategoryIcons Registry ───────────────────────────────────────────────────
 
-import React from 'react';
 import {
-  ShoppingBag,
-  Utensils,
+  Briefcase,
   Car,
-  Film,
-  Heart,
-  TrendingUp,
-  FileText,
-  Tag,
-  Home,
   Coffee,
+  FileText,
+  Film,
   Gift,
+  Heart,
+  Home,
+  IndianRupee,
   Phone,
   Plane,
-  Briefcase,
-  DollarSign,
+  ShoppingBag,
+  Tag,
+  TrendingUp,
+  Utensils,
 } from 'lucide-react-native';
+import React from 'react';
 
 export const CATEGORY_ICONS_MAP: Record<string, React.ComponentType<any>> = {
   shopping: ShoppingBag,
@@ -33,7 +33,7 @@ export const CATEGORY_ICONS_MAP: Record<string, React.ComponentType<any>> = {
   phone: Phone,
   plane: Plane,
   work: Briefcase,
-  salary: DollarSign,
+  salary: IndianRupee,
   default: Tag,
 };
 
@@ -51,7 +51,7 @@ export const CATEGORY_ICONS_LIST = [
   { key: 'phone', label: 'Recharge/Phone', Icon: Phone },
   { key: 'plane', label: 'Travel', Icon: Plane },
   { key: 'work', label: 'Work', Icon: Briefcase },
-  { key: 'salary', label: 'Salary', Icon: DollarSign },
+  { key: 'salary', label: 'Salary', Icon: IndianRupee },
   { key: 'default', label: 'Other', Icon: Tag },
 ];
 

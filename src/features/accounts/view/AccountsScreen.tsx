@@ -1,20 +1,19 @@
-import React, { useEffect, useCallback } from 'react';
+import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { useFocusEffect } from 'expo-router';
+import { Plus } from 'lucide-react-native';
+import React, { useCallback, useEffect } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
   ScrollView,
+  StyleSheet,
+  Text,
   TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { Menu, Plus } from 'lucide-react-native';
-import { Colors, Fonts, Spacing, BottomTabInset } from '@/constants/theme';
 import { useAccountViewModel } from '../viewmodel/useAccountViewModel';
 import { AccountCard } from './components/AccountCard';
 import { AddAccountModal } from './components/AddAccountModal';
-import { useUiStore } from '@/store/ui';
 
 export default function AccountsScreen() {
   const vm = useAccountViewModel();
@@ -47,9 +46,6 @@ export default function AccountsScreen() {
       {/* ── Navbar (white bg) ────────────────────────────────────────────── */}
       <View style={styles.navbar}>
         <View style={styles.navLeft}>
-          <TouchableOpacity style={styles.navIconBtn} onPress={() => useUiStore.getState().setSidebarOpen(true)}>
-            <Menu size={22} color={Colors.dark.text} />
-          </TouchableOpacity>
           <Text style={styles.navbarTitle}>My Net Worth</Text>
         </View>
       </View>
@@ -97,13 +93,16 @@ export default function AccountsScreen() {
           {vm.accounts.length === 0 ? (
             <Text style={styles.empty}>No accounts found.</Text>
           ) : (
-            vm.accounts.map((acc) => (
-              <AccountCard
-                key={acc.id}
-                account={acc}
-                formatCurrency={vm.formatCurrency}
-              />
-            ))
+            <>
+              {vm.accounts.map((acc) => (
+                <AccountCard
+                  key={acc.id}
+                  account={acc}
+                  formatCurrency={vm.formatCurrency}
+                />
+              ))}
+              <Text style={styles.caughtUpText}>YOU&apos;RE CAUGHT UP ALL</Text>
+            </>
           )}
 
           <View style={{ height: BottomTabInset + Spacing.five }} />
@@ -151,8 +150,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,          // user spec: 24px
-    paddingVertical: 8,
+    paddingHorizontal: 16,          // user spec: 24px
+    paddingVertical: 12,
     backgroundColor: '#FFFFFF',
   },
   navLeft: {
@@ -179,8 +178,8 @@ const styles = StyleSheet.create({
 
   // ── Net Worth white section ──────────────────────────────────────────────
   whiteSection: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 24,
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 16,
     paddingTop: 0,
     paddingBottom: 0,
   },
@@ -188,7 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,            // 14px top and bottom padding
+    paddingTop: 16,            // 14px top and bottom padding
   },
   netWorthLabel: {
     fontFamily: Fonts.sansBold,
@@ -209,12 +208,16 @@ const styles = StyleSheet.create({
   },
   summaryRow: {
     flexDirection: 'row',
-    gap: 24,                         // 24px gap
+    gap: 0,                         // 24px gap
     paddingVertical: 14,            // 14px top/bottom padding
   },
   summaryCol: {
     flex: 1,
-    alignItems: 'center',            // center-align values to match BalanceCard
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderTopLeftRadius: 4,  // center-align values to match BalanceCard
+    borderBottomLeftRadius: 4,   // center-align values to match BalanceCard
   },
   summaryLabel: {
     fontFamily: Fonts.sansBold,
@@ -231,7 +234,7 @@ const styles = StyleSheet.create({
   // ── Gray accounts list section ──────────────────────────────────────────
   graySection: {
     backgroundColor: Colors.dark.background, // Match signup page background (#F9F9FB)
-    paddingHorizontal: 24,          // user spec: 24px
+    paddingHorizontal: 16,          // user spec: 24px
     paddingTop: 24,                 // 24px margin top
     flex: 1,
   },
@@ -239,11 +242,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.two,      // 16
+    marginBottom: Spacing.one,      // 16
   },
   sectionTitle: {
     fontFamily: Fonts.sansBold,
-    fontSize: 17,
+    fontSize: 12,
     color: Colors.dark.text,
   },
   sectionCount: {
@@ -251,27 +254,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.dark.textSecondary,
   },
+  caughtUpText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
+    opacity: 0.7,
+    textAlign: 'center',
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
+  },
   empty: {
     fontFamily: Fonts.sans,
     fontSize: 14,
     color: Colors.dark.textSecondary,
     textAlign: 'center',
-    marginTop: Spacing.four,
+    marginTop: Spacing.one,
   },
   fab: {
     position: 'absolute',
     right: Spacing.two,             // 16
-    bottom: 80,
-    width: 56,                      // 7×8
-    height: 56,                     // 7×8
-    borderRadius: 28,               // keeps it circular
-    backgroundColor: '#1A73E8',     // Brand blue theme
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 8,
+    bottom: BottomTabInset,
+    ...ButtonSystem.fab,
   },
 });

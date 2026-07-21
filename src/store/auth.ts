@@ -294,13 +294,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   sendOtp: async (identifier: string, purpose = 'auth') => {
     set({ error: null });
     try {
-      // Diagnostic check to see if the device can reach the public internet
+      // Diagnostic checks to pinpoint the network connectivity issue
       try {
         console.log('[Diagnostic] Testing public internet reachability (httpbin)...');
         const testRes = await fetch('https://httpbin.org/get');
         console.log('[Diagnostic] Public internet test status:', testRes.status);
       } catch (testErr: any) {
         console.warn('[Diagnostic] Public internet test failed:', testErr.message);
+      }
+
+      try {
+        console.log('[Diagnostic] Testing direct API reachability via fetch...');
+        const testRes = await fetch('https://navajowhite-woodcock-206643.hostingersite.com/v1/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'sundar31100@gmail.com', purpose: 'auth' }),
+        });
+        console.log('[Diagnostic] Direct API fetch status:', testRes.status);
+        const data = await testRes.json();
+        console.log('[Diagnostic] Direct API fetch response data:', JSON.stringify(data));
+      } catch (testErr: any) {
+        console.warn('[Diagnostic] Direct API fetch failed:', testErr.message);
       }
 
       const isEmail = identifier.includes('@');

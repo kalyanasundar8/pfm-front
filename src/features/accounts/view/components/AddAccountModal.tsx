@@ -1,18 +1,18 @@
 // ─── AddAccountModal ──────────────────────────────────────────────────────────
 
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { X } from 'lucide-react-native';
 import React from 'react';
 import {
-  View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
+  View,
 } from 'react-native';
-import { X, Check } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { AnimatedModal } from '@/components/ui/animated-modal';
 
 interface AddAccountModalProps {
   visible: boolean;
@@ -56,124 +56,122 @@ export function AddAccountModal({
   return (
     <AnimatedModal visible={visible} onClose={onClose}>
       <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Create Account</Text>
-            <TouchableOpacity onPress={onClose}>
-              <X size={20} color={Colors.dark.text} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Create Account</Text>
+          <TouchableOpacity onPress={onClose}>
+            <X size={20} color={Colors.dark.text} />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {/* Account Name */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Account Name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. HDFC Salary"
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={accountName}
+              onChangeText={setAccountName}
+            />
           </View>
 
-          <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-            {/* Account Name */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Account Name</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. HDFC Salary"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={accountName}
-                onChangeText={setAccountName}
-              />
-            </View>
-
-            {/* Account Type Selector */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Account Type</Text>
-              <View style={styles.typeRow}>
-                {['checking', 'savings', 'credit_card'].map((type) => {
-                  const isSelected = accountType === type;
-                  return (
-                    <TouchableOpacity
-                      key={type}
+          {/* Account Type Selector */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Account Type</Text>
+            <View style={styles.typeRow}>
+              {['checking', 'savings', 'credit_card'].map((type) => {
+                const isSelected = accountType === type;
+                return (
+                  <TouchableOpacity
+                    key={type}
+                    style={[
+                      styles.typeBtn,
+                      isSelected && styles.typeBtnSelected,
+                    ]}
+                    onPress={() => setAccountType(type)}
+                  >
+                    <Text
                       style={[
-                        styles.typeBtn,
-                        isSelected && styles.typeBtnSelected,
+                        styles.typeBtnText,
+                        isSelected && styles.typeBtnTextSelected,
                       ]}
-                      onPress={() => setAccountType(type)}
                     >
-                      <Text
-                        style={[
-                          styles.typeBtnText,
-                          isSelected && styles.typeBtnTextSelected,
-                        ]}
-                      >
-                        {TYPE_LABELS[type]}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                      {TYPE_LABELS[type]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
+          </View>
 
-            {/* Bank Name */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Bank Name</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. HDFC Bank"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={bankName}
-                onChangeText={setBankName}
-              />
-            </View>
+          {/* Bank Name */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Bank Name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. HDFC Bank"
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={bankName}
+              onChangeText={setBankName}
+            />
+          </View>
 
-            {/* Last 4 Digits */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Last 4 Digits</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 1234"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                maxLength={4}
-                value={last4}
-                onChangeText={setLast4}
-              />
-            </View>
+          {/* Last 4 Digits */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Last 4 Digits</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 1234"
+              placeholderTextColor={Colors.dark.textSecondary}
+              keyboardType="numeric"
+              maxLength={4}
+              value={last4}
+              onChangeText={setLast4}
+            />
+          </View>
 
-            {/* Initial Balance */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Initial Balance (INR)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 5000.00"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                value={balance}
-                onChangeText={setBalance}
-              />
-            </View>
+          {/* Initial Balance */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Initial Balance (INR)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 5000.00"
+              placeholderTextColor={Colors.dark.textSecondary}
+              keyboardType="numeric"
+              value={balance}
+              onChangeText={setBalance}
+            />
+          </View>
+        </ScrollView>
 
-            {/* Submit */}
-            <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={onSubmit}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitText}>Create Account</Text>
-              )}
-            </TouchableOpacity>
-          </ScrollView>
+        {/* Sticky footer — always visible per Android guidelines */}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={onSubmit}
+            disabled={submitting}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitText}>Create Account</Text>
+            )}
+          </TouchableOpacity>
         </View>
+      </View>
     </AnimatedModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 5,       // design spec
-    borderTopRightRadius: 5,      // design spec
-    maxHeight: '92%',
+    borderTopLeftRadius: 16,      // Material Design bottom sheet
+    borderTopRightRadius: 16,
+    maxHeight: '90%',
+    width: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -191,7 +189,17 @@ const styles = StyleSheet.create({
   form: {
     padding: Spacing.two,         // 16
     gap: Spacing.two,             // 16
-    paddingBottom: Spacing.five,  // 40
+    paddingBottom: Spacing.two,
+  },
+  scroll: {
+    flexShrink: 1,
+  },
+  footer: {
+    padding: Spacing.two,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: Colors.dark.backgroundElement,
   },
   fieldGroup: {
     gap: 8,                       // 1×8
@@ -241,11 +249,10 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     backgroundColor: '#1A73E8',   // brand blue
-    borderRadius: 5,              // design spec
+    borderRadius: 8,
     height: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: Spacing.one,       // 8
   },
   submitText: {
     fontFamily: Fonts.sansBold,

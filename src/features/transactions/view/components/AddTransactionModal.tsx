@@ -1,16 +1,16 @@
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Calendar, Check, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
+  View,
 } from 'react-native';
-import { AnimatedModal } from '@/components/ui/animated-modal';
-import { X, Check, Calendar } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
 import type { Account, Category, TransactionType } from '../../model/transaction.model';
 import { CategoryIcon } from './CategoryIcons';
 import { DateTimePickerModal } from './DateTimePickerModal';
@@ -94,260 +94,263 @@ export function AddTransactionModal({
   return (
     <AnimatedModal visible={visible} onClose={onClose}>
       <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>{isEdit ? 'Edit Transaction' : 'Add Transaction'}</Text>
-            <TouchableOpacity onPress={onClose}>
-              <X size={20} color={Colors.dark.text} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>{isEdit ? 'Edit Transaction' : 'Add Transaction'}</Text>
+          <TouchableOpacity onPress={onClose}>
+            <X size={20} color={Colors.dark.text} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Scrollable form body — grows to fill available sheet space */}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.form}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Type selector */}
+          <View style={styles.typeRow}>
+            {(['expense', 'income', 'transfer'] as const).map((type) => (
+              <TouchableOpacity
+                key={type}
+                style={[
+                  styles.typeBtn,
+                  txType === type && { backgroundColor: TYPE_COLORS[type] },
+                ]}
+                onPress={() => setTxType(type)}
+              >
+                <Text
+                  style={[
+                    styles.typeBtnText,
+                    txType === type && { color: '#FFFFFF', fontFamily: Fonts.sansBold },
+                  ]}
+                >
+                  {type.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-
-          <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-            {/* Type selector */}
-            <View style={styles.typeRow}>
-              {(['expense', 'income', 'transfer'] as const).map((type) => (
+          {/* If transfer type is selected, show target options */}
+          {txType === 'transfer' && (
+            <View style={styles.transferSection}>
+              <Text style={styles.label}>Transfer Destination Type</Text>
+              <View style={styles.typeRow}>
                 <TouchableOpacity
-                  key={type}
                   style={[
                     styles.typeBtn,
-                    txType === type && { backgroundColor: TYPE_COLORS[type] },
+                    transferTargetType === 'account' && styles.transferBtnSelected,
                   ]}
-                  onPress={() => setTxType(type)}
+                  onPress={() => setTransferTargetType('account')}
                 >
                   <Text
                     style={[
                       styles.typeBtnText,
-                      txType === type && { color: '#FFFFFF', fontFamily: Fonts.sansBold },
+                      transferTargetType === 'account' && styles.transferBtnTextSelected,
                     ]}
                   >
-                    {type.toUpperCase()}
+                    To Account
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
 
-            {/* If transfer type is selected, show target options */}
-            {txType === 'transfer' && (
-              <View style={styles.transferSection}>
-                <Text style={styles.label}>Transfer Destination Type</Text>
-                <View style={styles.typeRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.typeBtn,
-                      transferTargetType === 'account' && styles.transferBtnSelected,
-                    ]}
-                    onPress={() => setTransferTargetType('account')}
-                  >
-                    <Text
-                      style={[
-                        styles.typeBtnText,
-                        transferTargetType === 'account' && styles.transferBtnTextSelected,
-                      ]}
-                    >
-                      To Account
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.typeBtn,
-                      transferTargetType === 'person' && styles.transferBtnSelected,
-                    ]}
-                    onPress={() => setTransferTargetType('person')}
-                  >
-                    <Text
-                      style={[
-                        styles.typeBtnText,
-                        transferTargetType === 'person' && styles.transferBtnTextSelected,
-                      ]}
-                    >
-                      To Person
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {transferTargetType === 'account' ? (
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.label}>Select Target Account</Text>
-                    {accounts.length === 0 ? (
-                      <Text style={styles.noAccountsText}>No target accounts available</Text>
-                    ) : (
-                      <View style={styles.chips}>
-                        {accounts.map((acc) => (
-                          <TouchableOpacity
-                            key={acc.id}
-                            style={[
-                              styles.chip,
-                              transferTargetAccountId === acc.id && styles.chipSelected,
-                            ]}
-                            onPress={() => setTransferTargetAccountId(acc.id)}
-                          >
-                            <Text style={styles.chipText}>{acc.account_name}</Text>
-                            {transferTargetAccountId === acc.id && <Check size={14} color="#1A73E8" />}
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                ) : (
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.label}>Person Name</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Enter person's name..."
-                      placeholderTextColor={Colors.dark.textSecondary}
-                      value={transferTargetPerson}
-                      onChangeText={setTransferTargetPerson}
-                    />
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Amount */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Amount (INR)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 350.00"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                value={amount}
-                onChangeText={setAmount}
-              />
-            </View>
-
-            {/* Merchant */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Merchant / Title</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Jio Recharge"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={merchantName}
-                onChangeText={setMerchantName}
-              />
-            </View>
-
-            {/* Date & Time */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Date & Time (YYYY-MM-DD HH:MM)</Text>
-              <View style={styles.dateTimeInputRow}>
-                <TextInput
-                  style={[styles.input, { flex: 1 }]}
-                  placeholder="e.g. 2026-07-05 14:30"
-                  placeholderTextColor={Colors.dark.textSecondary}
-                  value={transactionDateTime}
-                  onChangeText={setTransactionDateTime}
-                />
                 <TouchableOpacity
-                  style={styles.pickerBtn}
-                  onPress={() => setPickerVisible(true)}
-                  activeOpacity={0.8}
+                  style={[
+                    styles.typeBtn,
+                    transferTargetType === 'person' && styles.transferBtnSelected,
+                  ]}
+                  onPress={() => setTransferTargetType('person')}
                 >
-                  <Calendar size={18} color="#FFFFFF" />
+                  <Text
+                    style={[
+                      styles.typeBtnText,
+                      transferTargetType === 'person' && styles.transferBtnTextSelected,
+                    ]}
+                  >
+                    To Person
+                  </Text>
                 </TouchableOpacity>
               </View>
-            </View>
 
-            <DateTimePickerModal
-              visible={pickerVisible}
-              onClose={() => setPickerVisible(false)}
-              value={transactionDateTime}
-              onSelect={setTransactionDateTime}
-            />
-
-            {/* Account */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Account</Text>
-              {accounts.length === 0 ? (
-                <View style={styles.noAccountsContainer}>
-                  <Text style={styles.noAccountsText}>No accounts created</Text>
-                  <TouchableOpacity style={styles.noAccountsBtn} onPress={onAddAccountPress}>
-                    <Text style={styles.noAccountsBtnText}>Add Account</Text>
-                  </TouchableOpacity>
+              {transferTargetType === 'account' ? (
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Select Target Account</Text>
+                  {accounts.length === 0 ? (
+                    <Text style={styles.noAccountsText}>No target accounts available</Text>
+                  ) : (
+                    <View style={styles.chips}>
+                      {accounts.map((acc) => (
+                        <TouchableOpacity
+                          key={acc.id}
+                          style={[
+                            styles.chip,
+                            transferTargetAccountId === acc.id && styles.chipSelected,
+                          ]}
+                          onPress={() => setTransferTargetAccountId(acc.id)}
+                        >
+                          <Text style={styles.chipText}>{acc.account_name}</Text>
+                          {transferTargetAccountId === acc.id && <Check size={14} color="#1A73E8" />}
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
                 </View>
               ) : (
-                <View style={styles.chips}>
-                  {accounts.map((acc) => (
-                    <TouchableOpacity
-                      key={acc.id}
-                      style={[styles.chip, accountId === acc.id && styles.chipSelected]}
-                      onPress={() => setAccountId(acc.id)}
-                    >
-                      <Text style={styles.chipText}>{acc.account_name}</Text>
-                      {accountId === acc.id && <Check size={14} color="#1A73E8" />}
-                    </TouchableOpacity>
-                  ))}
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Person Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter person's name..."
+                    placeholderTextColor={Colors.dark.textSecondary}
+                    value={transferTargetPerson}
+                    onChangeText={setTransferTargetPerson}
+                  />
                 </View>
               )}
             </View>
+          )}
 
-            {/* Category */}
-            <View style={styles.fieldGroup}>
-              <View style={styles.accountLabelRow}>
-                <Text style={styles.label}>Category</Text>
-                <TouchableOpacity onPress={onAddCategoryPress}>
-                  <Text style={styles.addAccountLink}>+ Create Category</Text>
+          {/* Amount */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Amount (INR)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 350.00"
+              placeholderTextColor={Colors.dark.textSecondary}
+              keyboardType="numeric"
+              value={amount}
+              onChangeText={setAmount}
+            />
+          </View>
+
+          {/* Merchant */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Merchant / Title</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. Jio Recharge"
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={merchantName}
+              onChangeText={setMerchantName}
+            />
+          </View>
+
+          {/* Date & Time */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Date & Time (YYYY-MM-DD HH:MM)</Text>
+            <View style={styles.dateTimeInputRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="e.g. 2026-07-05 14:30"
+                placeholderTextColor={Colors.dark.textSecondary}
+                value={transactionDateTime}
+                onChangeText={setTransactionDateTime}
+              />
+              <TouchableOpacity
+                style={styles.pickerBtn}
+                onPress={() => setPickerVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Calendar size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <DateTimePickerModal
+            visible={pickerVisible}
+            onClose={() => setPickerVisible(false)}
+            value={transactionDateTime}
+            onSelect={setTransactionDateTime}
+          />
+
+          {/* Account */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Account</Text>
+            {accounts.length === 0 ? (
+              <View style={styles.noAccountsContainer}>
+                <Text style={styles.noAccountsText}>No accounts created</Text>
+                <TouchableOpacity style={styles.noAccountsBtn} onPress={onAddAccountPress}>
+                  <Text style={styles.noAccountsBtnText}>Add Account</Text>
                 </TouchableOpacity>
               </View>
+            ) : (
               <View style={styles.chips}>
-                {categories.map((cat) => (
+                {accounts.map((acc) => (
                   <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.chip, categoryId === cat.id && styles.chipSelected]}
-                    onPress={() => setCategoryId(cat.id)}
+                    key={acc.id}
+                    style={[styles.chip, accountId === acc.id && styles.chipSelected]}
+                    onPress={() => setAccountId(acc.id)}
                   >
-                    <CategoryIcon name={cat.icon} size={14} color={categoryId === cat.id ? '#1A73E8' : '#6B7280'} />
-                    <Text style={styles.chipText}>{cat.name}</Text>
-                    {categoryId === cat.id && <Check size={14} color="#1A73E8" />}
+                    <Text style={styles.chipText}>{acc.account_name}</Text>
+                    {accountId === acc.id && <Check size={14} color="#1A73E8" />}
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
+            )}
+          </View>
 
-            {/* Notes */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Notes</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Additional note..."
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={note}
-                onChangeText={setNote}
-              />
+          {/* Category */}
+          <View style={styles.fieldGroup}>
+            <View style={styles.accountLabelRow}>
+              <Text style={styles.label}>Category</Text>
+              <TouchableOpacity onPress={onAddCategoryPress}>
+                <Text style={styles.addAccountLink}>+ Create Category</Text>
+              </TouchableOpacity>
             </View>
+            <View style={styles.chips}>
+              {categories.map((cat) => (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.chip, categoryId === cat.id && styles.chipSelected]}
+                  onPress={() => setCategoryId(cat.id)}
+                >
+                  <CategoryIcon name={cat.icon} size={14} color={categoryId === cat.id ? '#1A73E8' : '#6B7280'} />
+                  <Text style={styles.chipText}>{cat.name}</Text>
+                  {categoryId === cat.id && <Check size={14} color="#1A73E8" />}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
 
-            {/* Submit */}
-            <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={onSubmit}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitText}>Submit Transaction</Text>
-              )}
-            </TouchableOpacity>
-          </ScrollView>
+          {/* Notes */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Notes</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Additional note..."
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={note}
+              onChangeText={setNote}
+            />
+          </View>
+        </ScrollView>
+
+        {/* Submit button is a sticky footer — always visible per Android guidelines */}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={onSubmit}
+            disabled={submitting}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitText}>Submit Transaction</Text>
+            )}
+          </TouchableOpacity>
         </View>
+      </View>
     </AnimatedModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 5,       // design spec
-    borderTopRightRadius: 5,      // design spec
-    maxHeight: '92%',
+    borderTopLeftRadius: 16,      // Material Design bottom sheet spec
+    borderTopRightRadius: 16,
+    maxHeight: '90%',
+    width: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -365,7 +368,17 @@ const styles = StyleSheet.create({
   form: {
     padding: Spacing.two,         // 16
     gap: Spacing.two,             // 16
-    paddingBottom: Spacing.five,  // 40
+    paddingBottom: Spacing.two,
+  },
+  scroll: {
+    flexShrink: 1,
+  },
+  footer: {
+    padding: Spacing.two,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: Colors.dark.backgroundElement,
   },
   typeRow: {
     flexDirection: 'row',

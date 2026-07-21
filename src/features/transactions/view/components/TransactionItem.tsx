@@ -1,8 +1,8 @@
 // ─── TransactionItem ──────────────────────────────────────────────────────────
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Colors, Fonts } from '@/constants/theme';
 import { RefreshCw } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Transaction } from '../../model/transaction.model';
 import { CategoryIcon } from './CategoryIcons';
 
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   categoryIconWrapper: {
-    width: 30,
-    height: 30,
+    width: 40,
+    height: 40,
     borderRadius: 5,
     backgroundColor: '#F3F4F6',
     justifyContent: 'center',

@@ -1,18 +1,18 @@
 // ─── AddCategoryModal ─────────────────────────────────────────────────────────
 
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
-  View,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  StyleSheet,
+  View,
 } from 'react-native';
-import { X } from 'lucide-react-native';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { CATEGORY_ICONS_LIST } from './CategoryIcons';
-import { AnimatedModal } from '@/components/ui/animated-modal';
 
 interface AddCategoryModalProps {
   visible: boolean;
@@ -38,70 +38,70 @@ export function AddCategoryModal({
   return (
     <AnimatedModal visible={visible} onClose={onClose}>
       <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Create Category</Text>
-            <TouchableOpacity onPress={onClose}>
-              <X size={20} color={Colors.dark.text} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Create Category</Text>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <X size={18} color={Colors.dark.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
+          {/* Category Name */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Category Name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. Groceries"
+              placeholderTextColor={Colors.dark.textSecondary}
+              value={name}
+              onChangeText={setName}
+            />
           </View>
 
-          <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-            {/* Category Name */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Category Name</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Groceries"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={name}
-                onChangeText={setName}
-              />
-            </View>
-
-            {/* Icon Picker Grid */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Select Category Icon</Text>
-              <View style={styles.iconGrid}>
-                {CATEGORY_ICONS_LIST.map((item) => {
-                  const isSelected = selectedIconKey === item.key;
-                  const Icon = item.Icon;
-                  return (
-                    <TouchableOpacity
-                      key={item.key}
+          {/* Icon Picker Grid */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Select Category Icon</Text>
+            <View style={styles.iconGrid}>
+              {CATEGORY_ICONS_LIST.map((item) => {
+                const isSelected = selectedIconKey === item.key;
+                const Icon = item.Icon;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[
+                      styles.iconCell,
+                      isSelected && styles.iconCellSelected,
+                    ]}
+                    onPress={() => setSelectedIconKey(item.key)}
+                    activeOpacity={0.8}
+                  >
+                    <Icon size={20} color={isSelected ? '#1A73E8' : '#4B5563'} />
+                    <Text
                       style={[
-                        styles.iconCell,
-                        isSelected && styles.iconCellSelected,
+                        styles.iconCellText,
+                        isSelected && styles.iconCellTextSelected,
                       ]}
-                      onPress={() => setSelectedIconKey(item.key)}
-                      activeOpacity={0.8}
+                      numberOfLines={1}
                     >
-                      <Icon size={20} color={isSelected ? '#1A73E8' : '#4B5563'} />
-                      <Text
-                        style={[
-                          styles.iconCellText,
-                          isSelected && styles.iconCellTextSelected,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {item.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
+          </View>
 
-            {/* Submit */}
-            <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={handlePressSubmit}
-              disabled={!name.trim()}
-            >
-              <Text style={styles.submitText}>Create Category</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
+          {/* Submit */}
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={handlePressSubmit}
+            disabled={!name.trim()}
+          >
+            <Text style={styles.submitText}>Create Category</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
     </AnimatedModal>
   );
 }
@@ -109,35 +109,47 @@ export function AddCategoryModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'flex-end',
   },
   sheet: {
     backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 5,       // design spec
-    borderTopRightRadius: 5,      // design spec
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     maxHeight: '92%',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.two,         // 16
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
   title: {
     fontFamily: Fonts.sansBold,
-    fontSize: 18,
+    fontSize: 16,
     color: Colors.dark.text,
   },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.dark.backgroundSelected,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   form: {
-    padding: Spacing.two,         // 16
-    gap: Spacing.two,             // 16
-    paddingBottom: Spacing.five,  // 40
+    padding: Spacing.two,
+    gap: Spacing.two,
+    paddingBottom: Spacing.four,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   fieldGroup: {
-    gap: 8,                       // 1×8
+    gap: Spacing.one,
   },
   label: {
     fontFamily: Fonts.sansSemiBold,
@@ -146,9 +158,9 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 5,              // design spec
-    paddingHorizontal: Spacing.two, // 16
-    height: 48,
+    borderRadius: Spacing.borderRadiusElement,
+    paddingHorizontal: Spacing.two,
+    height: 44,
     color: Colors.dark.text,
     fontFamily: Fonts.sans,
     borderWidth: 1,
@@ -161,14 +173,14 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: Colors.dark.backgroundSelected,
     padding: 8,
-    borderRadius: 5,
+    borderRadius: Spacing.borderRadiusCard,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   iconCell: {
     width: '30%',
     aspectRatio: 1.15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.dark.backgroundElement,
     borderRadius: 5,
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -178,7 +190,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   iconCellSelected: {
-    borderColor: '#1A73E8',
+    borderColor: Colors.dark.blue,
     backgroundColor: 'rgba(26,115,232,0.06)',
   },
   iconCellText: {
@@ -187,12 +199,12 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   iconCellTextSelected: {
-    color: '#1A73E8',
+    color: Colors.dark.blue,
     fontFamily: Fonts.sansBold,
   },
   submitBtn: {
-    backgroundColor: '#1A73E8',   // brand blue
-    borderRadius: 5,
+    backgroundColor: Colors.dark.text,
+    borderRadius: Spacing.borderRadiusElement,
     height: 48,
     justifyContent: 'center',
     alignItems: 'center',

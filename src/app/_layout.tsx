@@ -1,7 +1,7 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useColorScheme, View, ActivityIndicator, Text, ScrollView, TouchableOpacity, Easing, Animated } from 'react-native';
-import { useEffect, Component, useRef } from 'react';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import type { ReactNode } from 'react';
+import { Component, useEffect } from 'react';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 // ─── Root Error Boundary ────────────────────────────────────────────────────
 // Catches any JS runtime exceptions that would otherwise cause a flash crash
@@ -42,28 +42,29 @@ class RootErrorBoundary extends Component<
   }
 }
 // ────────────────────────────────────────────────────────────────────────────
-import * as SplashScreen from 'expo-splash-screen';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors } from '@/constants/theme';
+import { useAuthStore } from '@/store/auth';
 import {
-  useFonts,
   InstrumentSans_400Regular,
   InstrumentSans_500Medium,
   InstrumentSans_600SemiBold,
   InstrumentSans_700Bold,
+  useFonts,
 } from '@expo-google-fonts/instrument-sans';
 import {
-  Fraunces_400Regular,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import { useAuthStore } from '@/store/auth';
-import { Colors } from '@/constants/theme';
+  JetBrainsMono_400Regular,
+  JetBrainsMono_700Bold,
+} from '@expo-google-fonts/jetbrains-mono';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Tabs, useRouter, useSegments, usePathname } from 'expo-router';
-import { Landmark, ArrowLeftRight, Sliders, BarChart3, User as UserIcon } from 'lucide-react-native';
-import { Fonts } from '@/constants/theme';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { SidebarDrawer } from '@/components/SidebarDrawer';
+import { Fonts } from '@/constants/theme';
 import { useUiStore } from '@/store/ui';
+import { Tabs, usePathname, useRouter, useSegments } from 'expo-router';
+import { ArrowLeftRight, Landmark, Search, Sliders } from 'lucide-react-native';
 
 function CustomTabButton({ onPress, Icon, label }: any) {
   const pathname = usePathname();
@@ -73,16 +74,6 @@ function CustomTabButton({ onPress, Icon, label }: any) {
     (label === 'Budgets' && pathname === '/budgets') ||
     (label === 'Reports' && pathname === '/analytics')
   );
-  const scaleValue = useRef(new Animated.Value(focused ? 1.15 : 1.0)).current;
-
-  useEffect(() => {
-    Animated.spring(scaleValue, {
-      toValue: focused ? 1.15 : 1.0,
-      friction: 5,
-      tension: 40,
-      useNativeDriver: true,
-    }).start();
-  }, [focused]);
 
   return (
     <TouchableOpacity
@@ -95,7 +86,7 @@ function CustomTabButton({ onPress, Icon, label }: any) {
         height: 60,
       }}
     >
-      <Animated.View style={{ transform: [{ scale: scaleValue }], alignItems: 'center' }}>
+      <View style={{ alignItems: 'center' }}>
         <Icon size={20} color={focused ? '#1A73E8' : '#8A8F98'} />
         <Text
           style={{
@@ -107,13 +98,37 @@ function CustomTabButton({ onPress, Icon, label }: any) {
         >
           {label}
         </Text>
-      </Animated.View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/** Search button – navigates to dedicated search page */
+function SearchTabButton() {
+  const router = useRouter();
+  return (
+    <TouchableOpacity
+      activeOpacity={0.9}
+      onPress={() => router.push('/search')}
+      style={{ flex: 1, justifyContent: 'center', alignItems: 'center', height: 60 }}
+    >
+      <Search size={20} color="#8A8F98" />
+      <Text
+        style={{
+          fontFamily: Fonts.sansBold,
+          fontSize: 10,
+          color: '#8A8F98',
+          marginTop: 4,
+        }}
+      >
+        Search
+      </Text>
     </TouchableOpacity>
   );
 }
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.preventAutoHideAsync().catch(() => { });
 
 function AppLayout() {
   const { isAuthenticated, isChecking, checkSession } = useAuthStore();
@@ -135,8 +150,8 @@ function AppLayout() {
     InstrumentSans_500Medium,
     InstrumentSans_600SemiBold,
     InstrumentSans_700Bold,
-    Fraunces_400Regular,
-    Fraunces_700Bold,
+    JetBrainsMono_400Regular,
+    JetBrainsMono_700Bold,
   });
 
   useEffect(() => {
@@ -158,7 +173,7 @@ function AppLayout() {
 
   useEffect(() => {
     if ((loaded || error) && !isChecking) {
-      SplashScreen.hideAsync().catch(() => {});
+      SplashScreen.hideAsync().catch(() => { });
     }
   }, [loaded, error, isChecking]);
 
@@ -173,6 +188,7 @@ function AppLayout() {
   return (
     <ThemeProvider value={DefaultTheme}>
       <>
+        <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
         {isAuthenticated && <AnimatedSplashOverlay />}
         <Tabs
           screenOptions={{
@@ -255,8 +271,8 @@ function AppLayout() {
           <Tabs.Screen
             name="analytics"
             options={{
-              title: 'Reports',
-              tabBarButton: (props) => <CustomTabButton {...props} Icon={BarChart3} label="Reports" />,
+              title: 'Search',
+              tabBarButton: () => <SearchTabButton />,
               tabBarStyle: {
                 display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
                 backgroundColor: '#FFFFFF',
@@ -278,7 +294,19 @@ function AppLayout() {
           />
           {/* Hide other files from the tab bar if they are created by expo-router auto-discovery */}
           <Tabs.Screen
+            name="search"
+            options={{
+              href: null,
+            }}
+          />
+          <Tabs.Screen
             name="explore"
+            options={{
+              href: null,
+            }}
+          />
+          <Tabs.Screen
+            name="settings"
             options={{
               href: null,
             }}
