@@ -17,6 +17,7 @@ import { useAuthStore } from '@/store/auth';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { requestSmsPermission } from '@/utils/sms-auth';
 
 export default function AuthScreen() {
   const {
@@ -92,6 +93,8 @@ export default function AuthScreen() {
     setLoading(true);
     clearError();
 
+    let targetIdentifier = input;
+
     // Basic format validations
     const isEmail = input.includes('@');
     if (isEmail) {
@@ -101,20 +104,29 @@ export default function AuthScreen() {
         setLoading(false);
         return;
       }
+      targetIdentifier = input.toLowerCase();
     } else {
-      const phoneRegex = /^\+?[1-9]\d{1,14}$/;
-      const cleanedPhone = input.replace(/[\s-]/g, '');
-      if (!phoneRegex.test(cleanedPhone)) {
+      const cleanedDigits = input.replace(/\D/g, '');
+      if (cleanedDigits.length === 10) {
+        targetIdentifier = `+91${cleanedDigits}`;
+      } else if (cleanedDigits.length === 12 && cleanedDigits.startsWith('91')) {
+        targetIdentifier = `+${cleanedDigits}`;
+      } else if (cleanedDigits.length > 10) {
+        targetIdentifier = `+${cleanedDigits}`;
+      } else {
         Alert.alert(
-          'Invalid Number',
-          'Please enter a valid mobile number with country code (e.g. +919876543210).'
+          'Invalid Mobile Number',
+          'Please enter a valid 10-digit mobile number (e.g. 8248952135).'
         );
         setLoading(false);
         return;
       }
+
+      // Prompt user to allow SMS permission on Android when signing in/up with a mobile number
+      await requestSmsPermission();
     }
 
-    const result = await sendOtp(input, 'auth');
+    const result = await sendOtp(targetIdentifier, 'auth');
     setLoading(false);
 
     if (result.success) {
