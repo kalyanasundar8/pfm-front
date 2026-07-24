@@ -3,8 +3,8 @@ import axios from "axios";
 
 // Deployed backend API base URL
 const getBaseUrl = () => {
-  // return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
-  return `http://10.38.28.88:3000/v1`;
+  return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
+  // return `http://10.38.28.88:3000/v1`;
 };
 
 export const API_BASE_URL = getBaseUrl();
