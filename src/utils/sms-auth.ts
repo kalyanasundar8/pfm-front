@@ -40,14 +40,7 @@ export async function requestSmsPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
   try {
     const granted = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-      {
-        title: 'SMS Tracking Permission',
-        message: 'Allow Personal Finance Management to receive transaction messages to automatically log them.',
-        buttonNeutral: 'Ask Me Later',
-        buttonNegative: 'Cancel',
-        buttonPositive: 'OK',
-      }
+      PermissionsAndroid.PERMISSIONS.RECEIVE_SMS
     );
     const isGranted = granted === PermissionsAndroid.RESULTS.GRANTED;
     if (isGranted) {

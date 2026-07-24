@@ -77,10 +77,8 @@ export function AnimatedModal({ visible, onClose, children }: AnimatedModalProps
           (via its maxHeight) instead of the children being clipped. */}
       <KeyboardAvoidingView
         style={styles.kavWrapper}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
-        // On Android the status bar is translucent so we need to offset
-        // by the extra height that statusBarTranslucent adds.
-        keyboardVerticalOffset={0}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}
       >
         {/* Dimmed backdrop — fills the whole screen above the sheet */}
         <TouchableWithoutFeedback onPress={onClose}>
@@ -95,6 +93,10 @@ export function AnimatedModal({ visible, onClose, children }: AnimatedModalProps
             Platform.OS === 'android' && { marginBottom: NAV_BAR_HEIGHT },
           ]}
         >
+          {/* Drag Handle Indicator */}
+          <View style={styles.dragHandleContainer}>
+            <View style={styles.dragHandle} />
+          </View>
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -104,8 +106,6 @@ export function AnimatedModal({ visible, onClose, children }: AnimatedModalProps
 
 const styles = StyleSheet.create({
   kavWrapper: {
-    // Fill the full screen. The KAV shrinks itself (from the bottom) when the
-    // keyboard appears, which pushes the absolutely-positioned sheet up.
     flex: 1,
     justifyContent: 'flex-end',
   },
@@ -114,8 +114,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   sheetWrapper: {
-    // No longer uses absolute positioning — the KAV flex layout naturally
-    // places this at the bottom. The sheet itself controls its own height.
     width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 24,
+  },
+  dragHandleContainer: {
+    width: '100%',
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
   },
 });

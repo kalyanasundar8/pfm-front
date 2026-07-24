@@ -61,3 +61,11 @@ Join our community of developers creating universal apps.
 - Development build command (android): eas build --platform android --profile development
 - Development build command (ios): eas build --platform ios --profile development
 - Development build command (all): eas build --platform all --profile development
+
+## Authentication Flow
+
+- Login is available through Google or email.
+- Mobile authentication is removed.
+- The app sends a 6-digit OTP to the email address.
+- After OTP verification, first-time users set a 6-digit PIN.
+- Returning users can log in with their PIN after OTP bootstrap.

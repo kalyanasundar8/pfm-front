@@ -214,6 +214,9 @@ export default function TransactionsScreen() {
         visible={vm.addCategoryModalVisible}
         onClose={() => vm.setAddCategoryModalVisible(false)}
         onSubmit={vm.handleCreateCategory}
+        categories={vm.categories}
+        onUpdateCategory={vm.handleUpdateCategory}
+        onDeleteCategory={vm.handleDeleteCategory}
       />
 
       <FilterModal

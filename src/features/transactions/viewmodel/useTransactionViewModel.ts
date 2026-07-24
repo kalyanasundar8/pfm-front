@@ -3,7 +3,7 @@
 // The View (TransactionsScreen) calls these hooks/actions; it never touches
 // the repository or model directly.
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
@@ -96,6 +96,8 @@ export interface TransactionViewModel {
   addCategoryModalVisible: boolean;
   setAddCategoryModalVisible: (v: boolean) => void;
   handleCreateCategory: (name: string, iconKey: string) => Promise<boolean>;
+  handleUpdateCategory: (id: string, name: string) => Promise<boolean>;
+  handleDeleteCategory: (id: string) => Promise<boolean>;
 
   // ── Editing transaction states ──────────────────────────────────────────
   editingTransactionId: string | null;
@@ -234,23 +236,31 @@ export function useTransactionViewModel(): TransactionViewModel {
       setTransactions(mappedTxs);
       setAccounts(accs);
       setCategories(mappedCats);
-
-      // Auto-select first account & category for the modal
-      if (accs.length > 0 && !accountId) setAccountId(accs[0].id);
-      if (mappedCats.length > 0 && !categoryId) setCategoryId(mappedCats[0].id);
     } catch (err) {
       console.error('[TransactionViewModel] fetchData error', err);
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, accountId, categoryId]);
+  }, [isAuthenticated]);
+
+  // Auto-select first account & category when loaded and not yet selected
+  useEffect(() => {
+    if (accounts.length > 0 && !accountId) {
+      setAccountId(accounts[0].id);
+    }
+  }, [accounts, accountId]);
+
+  useEffect(() => {
+    if (categories.length > 0 && !categoryId) {
+      setCategoryId(categories[0].id);
+    }
+  }, [categories, categoryId]);
 
   const handleCreateCategory = useCallback(async (name: string, iconKey: string) => {
     try {
       const newCat = await transactionRepository.createCategory(name);
       // Save the custom icon selection to local storage
       await saveCategoryIcon(newCat.id, iconKey);
-      setAddCategoryModalVisible(false);
       await fetchData();
       Alert.alert('Success', `Category "${name}" created successfully.`);
       return true;
@@ -258,6 +268,32 @@ export function useTransactionViewModel(): TransactionViewModel {
       console.error('[TransactionViewModel] createCategory error', err);
       const errMsg = err.response?.data?.message || 'Error occurred';
       Alert.alert('Category Creation Failed', typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+      return false;
+    }
+  }, [fetchData]);
+
+  const handleUpdateCategory = useCallback(async (id: string, name: string) => {
+    try {
+      await transactionRepository.updateCategory(id, name);
+      await fetchData();
+      return true;
+    } catch (err: any) {
+      console.error('[TransactionViewModel] updateCategory error', err);
+      const errMsg = err.response?.data?.message || 'Error occurred';
+      Alert.alert('Update Failed', typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+      return false;
+    }
+  }, [fetchData]);
+
+  const handleDeleteCategory = useCallback(async (id: string) => {
+    try {
+      await transactionRepository.deleteCategory(id);
+      await fetchData();
+      return true;
+    } catch (err: any) {
+      console.error('[TransactionViewModel] deleteCategory error', err);
+      const errMsg = err.response?.data?.message || 'Error occurred';
+      Alert.alert('Delete Failed', typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
       return false;
     }
   }, [fetchData]);
@@ -557,6 +593,8 @@ export function useTransactionViewModel(): TransactionViewModel {
     addCategoryModalVisible,
     setAddCategoryModalVisible,
     handleCreateCategory,
+    handleUpdateCategory,
+    handleDeleteCategory,
 
     // Custom date time properties
     transactionDateTime,

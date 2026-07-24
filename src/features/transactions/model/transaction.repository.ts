@@ -33,6 +33,17 @@ export const transactionRepository = {
     return res.data?.data || res.data;
   },
 
+  /** Update a custom category */
+  async updateCategory(id: string, name: string): Promise<Category> {
+    const res = await api.patch(`/categories/${id}`, { name });
+    return res.data?.data || res.data;
+  },
+
+  /** Delete a custom category */
+  async deleteCategory(id: string): Promise<void> {
+    await api.delete(`/categories/${id}`);
+  },
+
   /** Create a new transaction */
   async createTransaction(payload: CreateTransactionPayload): Promise<void> {
     await api.post('/transactions', payload);

@@ -1,23 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { useAuthStore } from '@/store/auth';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  Image,
-  StatusBar,
-  Modal,
+  View
 } from 'react-native';
-import { useAuthStore } from '@/store/auth';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { requestSmsPermission } from '@/utils/sms-auth';
+
+const OTP_LENGTH = 6;
 
 export default function AuthScreen() {
   const {
@@ -27,6 +27,7 @@ export default function AuthScreen() {
     loginWithPin,
     error,
     clearError,
+    setError,
     savedIdentifier,
     initialStep,
     pinLoginAllowed,
@@ -36,15 +37,22 @@ export default function AuthScreen() {
   // Flow State
   const [step, setStep] = useState<'identify' | 'otp' | 'pin-login' | 'set-pin'>(initialStep);
   const [identifier, setIdentifier] = useState(savedIdentifier);
+  const [otpIdentifier, setOtpIdentifier] = useState(savedIdentifier);
   const [otp, setOtp] = useState('');
   const [pin, setPinState] = useState('');
   const [otpToken, setOtpToken] = useState('');
+  const isVerifyingOtpRef = useRef(false);
 
   // Resend Timer State
   const [resendTimer, setResendTimer] = useState(30);
 
   // Focus tracking for premium Notion style outline
   const [isFocused, setIsFocused] = useState(false);
+
+  // Lockout State
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
+  const [blockRemainingSeconds, setBlockRemainingSeconds] = useState(0);
 
   // Sync state if session check finishes asynchronously
   useEffect(() => {
@@ -53,12 +61,79 @@ export default function AuthScreen() {
     }
     if (savedIdentifier) {
       setIdentifier(savedIdentifier);
+      setOtpIdentifier(savedIdentifier);
     }
   }, [initialStep, savedIdentifier]);
 
+  // Load lockout details when step changes to pin-login
+  useEffect(() => {
+    const loadLockout = async () => {
+      try {
+        const attemptsStr = await AsyncStorage.getItem('pin_failed_attempts');
+        const blockedUntilStr = await AsyncStorage.getItem('pin_blocked_until');
+        
+        if (attemptsStr) {
+          setFailedAttempts(parseInt(attemptsStr, 10));
+        }
+        
+        if (blockedUntilStr) {
+          const until = parseInt(blockedUntilStr, 10);
+          if (Date.now() < until) {
+            setBlockedUntil(until);
+            setBlockRemainingSeconds(Math.ceil((until - Date.now()) / 1000));
+          } else {
+            // Expired block, clean up
+            await AsyncStorage.multiRemove(['pin_failed_attempts', 'pin_blocked_until']);
+            setFailedAttempts(0);
+            setBlockedUntil(null);
+            setBlockRemainingSeconds(0);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load lockout info', err);
+      }
+    };
+    if (step === 'pin-login') {
+      loadLockout();
+    }
+  }, [step]);
+
+  // Lockout countdown timer
+  useEffect(() => {
+    let interval: any;
+    if (blockedUntil && blockRemainingSeconds > 0) {
+      const minutes = Math.floor(blockRemainingSeconds / 60);
+      const seconds = blockRemainingSeconds % 60;
+      setError(`Too many attempts. Try again in ${minutes}m ${seconds}s.`);
+      
+      interval = setInterval(() => {
+        const diff = blockedUntil - Date.now();
+        if (diff > 0) {
+          const rem = Math.ceil(diff / 1000);
+          setBlockRemainingSeconds(rem);
+          const mins = Math.floor(rem / 60);
+          const secs = rem % 60;
+          setError(`Too many attempts. Try again in ${mins}m ${secs}s.`);
+        } else {
+          // Block expired, reset state
+          AsyncStorage.multiRemove(['pin_failed_attempts', 'pin_blocked_until']).catch(err => {
+            console.error('Failed to clear AsyncStorage lockout', err);
+          });
+          setFailedAttempts(0);
+          setBlockedUntil(null);
+          setBlockRemainingSeconds(0);
+          clearError();
+        }
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [blockedUntil, blockRemainingSeconds]);
+
   // Countdown timer for Resend OTP
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: any;
     if (step === 'otp' && resendTimer > 0) {
       interval = setInterval(() => {
         setResendTimer((prev) => prev - 1);
@@ -86,45 +161,25 @@ export default function AuthScreen() {
   const handleIdentify = async () => {
     const input = identifier.trim();
     if (!input) {
-      Alert.alert('Required Field', 'Please enter your email or mobile number.');
+      setError('Email address is required.');
       return;
     }
 
     setLoading(true);
     clearError();
 
-    let targetIdentifier = input;
-
-    // Basic format validations
-    const isEmail = input.includes('@');
-    if (isEmail) {
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(input)) {
-        Alert.alert('Invalid Email', 'Please enter a valid email address.');
-        setLoading(false);
-        return;
-      }
-      targetIdentifier = input.toLowerCase();
-    } else {
-      const cleanedDigits = input.replace(/\D/g, '');
-      if (cleanedDigits.length === 10) {
-        targetIdentifier = `+91${cleanedDigits}`;
-      } else if (cleanedDigits.length === 12 && cleanedDigits.startsWith('91')) {
-        targetIdentifier = `+${cleanedDigits}`;
-      } else if (cleanedDigits.length > 10) {
-        targetIdentifier = `+${cleanedDigits}`;
-      } else {
-        Alert.alert(
-          'Invalid Mobile Number',
-          'Please enter a valid 10-digit mobile number (e.g. 8248952135).'
-        );
-        setLoading(false);
-        return;
-      }
-
-      // Prompt user to allow SMS permission on Android when signing in/up with a mobile number
-      await requestSmsPermission();
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(input)) {
+      setError('Try again with a valid email.');
+      setLoading(false);
+      return;
     }
+
+    const targetIdentifier = input.toLowerCase();
+
+    // Keep the normalized target in state so resend/verify uses the exact same identifier.
+    setIdentifier(targetIdentifier);
+    setOtpIdentifier(targetIdentifier);
 
     const result = await sendOtp(targetIdentifier, 'auth');
     setLoading(false);
@@ -139,7 +194,7 @@ export default function AuthScreen() {
   const handleResendOtp = async () => {
     setLoading(true);
     clearError();
-    const result = await sendOtp(identifier.trim(), 'auth');
+    const result = await sendOtp((otpIdentifier || identifier).trim(), 'auth');
     setLoading(false);
     if (result.success) {
       setResendTimer(30); // Reset timer
@@ -147,25 +202,29 @@ export default function AuthScreen() {
     }
   };
 
-  // Auto-verify OTP when 6th digit is entered
+  // Auto-verify OTP when required digits are entered
   const handleOtpChange = (text: string) => {
-    const cleaned = text.replace(/[^0-9]/g, '');
+    const cleaned = text.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH);
     setOtp(cleaned);
-    if (cleaned.length === 6) {
+    if (cleaned.length === OTP_LENGTH) {
       autoVerifyOtp(cleaned);
     }
   };
 
   const autoVerifyOtp = async (code: string) => {
+    if (isVerifyingOtpRef.current || loading || code.length !== OTP_LENGTH) return;
+
+    isVerifyingOtpRef.current = true;
     setLoading(true);
     clearError();
 
-    const token = await verifyOtp(identifier.trim(), code, 'auth');
+    const result = await verifyOtp((otpIdentifier || identifier).trim(), code, 'auth');
     setLoading(false);
+    isVerifyingOtpRef.current = false;
 
-    if (token) {
-      setOtpToken(token);
-      if (savedIdentifier && savedIdentifier.trim().toLowerCase() === identifier.trim().toLowerCase()) {
+    if (result && result.otp_token) {
+      setOtpToken(result.otp_token);
+      if (result.user_exists && result.has_pin) {
         setStep('pin-login');
       } else {
         setStep('set-pin');
@@ -204,13 +263,41 @@ export default function AuthScreen() {
   };
 
   const autoLoginWithPin = async (pinCode: string) => {
+    if (blockedUntil && Date.now() < blockedUntil) {
+      const minutes = Math.floor(blockRemainingSeconds / 60);
+      const seconds = blockRemainingSeconds % 60;
+      setError(`Too many attempts. Try again in ${minutes}m ${seconds}s.`);
+      setPinState('');
+      return;
+    }
+
     setLoading(true);
     clearError();
 
     const success = await loginWithPin(identifier.trim(), pinCode);
     setLoading(false);
-    if (!success) {
+    
+    if (success) {
+      // Clear lockout state on successful login
+      await AsyncStorage.multiRemove(['pin_failed_attempts', 'pin_blocked_until']).catch(() => {});
+      setFailedAttempts(0);
+      setBlockedUntil(null);
+      setBlockRemainingSeconds(0);
+    } else {
       setPinState(''); // Clear input on error so they can retry
+      const newAttempts = failedAttempts + 1;
+      setFailedAttempts(newAttempts);
+      await AsyncStorage.setItem('pin_failed_attempts', String(newAttempts));
+      
+      if (newAttempts >= 6) {
+        const until = Date.now() + 10 * 60 * 1000; // 10 minutes lockout
+        setBlockedUntil(until);
+        setBlockRemainingSeconds(600);
+        await AsyncStorage.setItem('pin_blocked_until', String(until));
+        setError('Too many wrong PIN entries. Blocked for 10 minutes.');
+      } else {
+        setError(`Incorrect PIN. ${6 - newAttempts} attempts remaining.`);
+      }
     }
   };
 
@@ -221,6 +308,7 @@ export default function AuthScreen() {
     setLoading(false);
 
     if (result.success) {
+      setOtpIdentifier(identifier.trim());
       if (result.otp) {
         setOtp(result.otp);
         Alert.alert('OTP Sent (Dev Mode)', `Your OTP code is: ${result.otp}`, [
@@ -300,12 +388,15 @@ export default function AuthScreen() {
                 </View>
 
                 {/* Form Input */}
-                {renderError()}
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Email or mobile number</Text>
+                  <Text style={[styles.inputLabel, error && { color: '#DC2626' }]}>Email address</Text>
                   <TextInput
-                    style={[styles.input, isFocused && styles.inputFocused]}
-                    placeholder="Enter your email address or mobile..."
+                    style={[
+                      styles.input,
+                      isFocused && styles.inputFocused,
+                      error && styles.inputError,
+                    ]}
+                    placeholder="Enter your email address"
                     placeholderTextColor="#8A8F98"
                     value={identifier}
                     onChangeText={(text) => {
@@ -318,14 +409,21 @@ export default function AuthScreen() {
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                   />
-                  <Text style={styles.helperText}>
-                    Use email or mobile number with country code to receive a secure OTP.
-                  </Text>
+                  {error ? (
+                    <View style={styles.inlineErrorContainer}>
+                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <Text style={styles.inlineErrorText}>{error}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.helperText}>
+                      Use your email address to receive a secure 6-digit OTP.
+                    </Text>
+                  )}
                 </View>
               </>
             )}
 
-            {step === 'otp' && (
+                {step === 'otp' && (
               <>
                 {/* Header */}
                 <View style={styles.headerContainer}>
@@ -333,11 +431,14 @@ export default function AuthScreen() {
                   <Text style={styles.subtitle}>Enter the 6-digit code sent to {identifier}</Text>
                 </View>
 
-                {renderError()}
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>OTP Code</Text>
+                  <Text style={[styles.inputLabel, error && { color: '#DC2626' }]}>6-Digit OTP Code</Text>
                   <TextInput
-                    style={[styles.input, isFocused && styles.inputFocused]}
+                    style={[
+                      styles.input,
+                      isFocused && styles.inputFocused,
+                      error && styles.inputError,
+                    ]}
                     placeholder="000000"
                     placeholderTextColor="#8A8F98"
                     value={otp}
@@ -346,11 +447,17 @@ export default function AuthScreen() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     textContentType="oneTimeCode"
-                    maxLength={6}
+                    maxLength={OTP_LENGTH}
                     autoFocus
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                   />
+                  {error && (
+                    <View style={styles.inlineErrorContainer}>
+                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <Text style={styles.inlineErrorText}>{error}</Text>
+                    </View>
+                  )}
                 </View>
                 {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
@@ -364,11 +471,14 @@ export default function AuthScreen() {
                   <Text style={styles.subtitle}>Set a 6-digit PIN to secure your access</Text>
                 </View>
 
-                {renderError()}
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Choose 6-Digit PIN</Text>
+                  <Text style={[styles.inputLabel, error && { color: '#DC2626' }]}>Choose 6-Digit PIN</Text>
                   <TextInput
-                    style={[styles.input, isFocused && styles.inputFocused]}
+                    style={[
+                      styles.input,
+                      isFocused && styles.inputFocused,
+                      error && styles.inputError,
+                    ]}
                     placeholder="••••••"
                     placeholderTextColor="#8A8F98"
                     value={pin}
@@ -380,6 +490,12 @@ export default function AuthScreen() {
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                   />
+                  {error && (
+                    <View style={styles.inlineErrorContainer}>
+                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <Text style={styles.inlineErrorText}>{error}</Text>
+                    </View>
+                  )}
                 </View>
                 {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
@@ -393,11 +509,15 @@ export default function AuthScreen() {
                   <Text style={styles.subtitle}>Enter your 6-digit PIN to access your account</Text>
                 </View>
 
-                {renderError()}
                 <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Security PIN</Text>
+                  <Text style={[styles.inputLabel, error && { color: '#DC2626' }]}>Security PIN</Text>
                   <TextInput
-                    style={[styles.input, isFocused && styles.inputFocused]}
+                    style={[
+                      styles.input,
+                      isFocused && styles.inputFocused,
+                      error && styles.inputError,
+                    ]}
+                    editable={!blockedUntil || Date.now() >= blockedUntil}
                     placeholder="••••••"
                     placeholderTextColor="#8A8F98"
                     value={pin}
@@ -409,6 +529,12 @@ export default function AuthScreen() {
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                   />
+                  {error && (
+                    <View style={styles.inlineErrorContainer}>
+                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <Text style={styles.inlineErrorText}>{error}</Text>
+                    </View>
+                  )}
                 </View>
                 {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
@@ -451,7 +577,7 @@ export default function AuthScreen() {
                 <TouchableOpacity
                   style={[styles.primaryButton, { marginBottom: Spacing.two }]}
                   onPress={() => autoVerifyOtp(otp)}
-                  disabled={loading || otp.length !== 6}
+                  disabled={loading || otp.length !== OTP_LENGTH}
                   activeOpacity={0.9}
                 >
                   {loading ? (
@@ -476,9 +602,10 @@ export default function AuthScreen() {
                   onPress={() => {
                     clearError();
                     setStep('identify');
+                    setOtpIdentifier('');
                   }}
                 >
-                  <Text style={styles.textLinkText}>Change email/phone</Text>
+                  <Text style={styles.textLinkText}>Change email</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -666,6 +793,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#EF4444',
     textAlign: 'center',
+  },
+  inputError: {
+    borderColor: '#DC2626',
+    borderWidth: 1.5,
+    backgroundColor: '#FFF5F5',
+  },
+  inlineErrorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  inlineErrorText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 11,
+    color: '#DC2626',
   },
   resendTimerText: {
     fontFamily: Fonts.sansMedium,
