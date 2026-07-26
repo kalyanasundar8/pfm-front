@@ -4,7 +4,7 @@ import { useAuthStore } from '@/store/auth';
 import { accountRepository } from '../model/account.repository';
 import { formatCurrency } from '../model/account.model';
 import type { Account } from '../model/account.model';
-import { useUiStore } from '@/store/ui';
+
 
 export interface AccountViewModel {
   accounts: Account[];
@@ -39,9 +39,8 @@ export function useAccountViewModel(): AccountViewModel {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Form State
-  const modalVisible = useUiStore((state) => state.addAccountModalVisible);
-  const setModalVisible = useUiStore((state) => state.setAddAccountModalVisible);
+  // Form State — modal now a full page, stubs kept for interface compatibility
+  const [modalVisible, setModalVisible] = useState(false);
   const [accountName, setAccountName] = useState('');
   const [accountType, setAccountType] = useState('checking'); // Default account type
   const [bankName, setBankName] = useState('');

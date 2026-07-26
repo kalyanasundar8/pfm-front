@@ -1,6 +1,6 @@
 import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
 import { MonthPickerDropdown } from '@/features/transactions/view/components/MonthPickerDropdown';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus, Sliders } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import {
@@ -13,11 +13,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBudgetViewModel } from '../viewmodel/useBudgetViewModel';
-import { AddBudgetModal } from './components/AddBudgetModal';
 import { BudgetProgressCard } from './components/BudgetProgressCard';
 
 export function BudgetsScreen() {
   const vm = useBudgetViewModel();
+  const router = useRouter();
 
   useFocusEffect(
     useCallback(() => {
@@ -50,14 +50,10 @@ export function BudgetsScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* ── Navbar ────────────────────────────────────────────────────────── */}
       <View style={styles.navbar}>
-        {/* Left: avatar + name */}
         <View style={styles.navLeft}>
           <Text style={styles.navbarTitle}>Budgets</Text>
         </View>
-
-        {/* Right: reports + filter icons */}
         <View style={styles.navRight}>
-          {/* Center: month picker */}
           <MonthPickerDropdown
             selectedPeriod={vm.selectedPeriod}
             onSelect={vm.setSelectedPeriod}
@@ -105,7 +101,7 @@ export function BudgetsScreen() {
               <Text style={styles.emptySubtitle}>
                 Add a limit for any category to start tracking your monthly limits.
               </Text>
-              <TouchableOpacity style={styles.emptyBtn} onPress={vm.openModal}>
+              <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/add-budget')}>
                 <Text style={styles.emptyBtnText}>Create Budget Limit</Text>
               </TouchableOpacity>
             </View>
@@ -114,7 +110,7 @@ export function BudgetsScreen() {
               <TouchableOpacity
                 key={b.id}
                 activeOpacity={0.85}
-                onPress={() => vm.openEditBudget(b)}
+                onPress={() => router.push(`/add-budget?edit=${b.id}`)}
               >
                 <BudgetProgressCard budget={b} />
               </TouchableOpacity>
@@ -126,25 +122,10 @@ export function BudgetsScreen() {
         </View>
       </ScrollView>
 
-      {/* ── FAB ─────────────────────────────────────────────────────────── */}
-      <TouchableOpacity style={styles.fab} onPress={vm.openModal}>
+      {/* ── FAB — navigates to full-page Add Budget ─────────────────────── */}
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/add-budget')}>
         <Plus size={26} color="#FFFFFF" />
       </TouchableOpacity>
-
-      {/* Add Budget Modal */}
-      <AddBudgetModal
-        visible={vm.modalVisible}
-        onClose={vm.closeModal}
-        onSubmit={vm.handleSetBudget}
-        categories={vm.categories}
-        selectedCategoryId={vm.selectedCategoryId}
-        setSelectedCategoryId={vm.setSelectedCategoryId}
-        limitAmount={vm.limitAmount}
-        setLimitAmount={vm.setLimitAmount}
-        submitting={vm.submitting}
-        isEdit={!!vm.editingBudgetId}
-        lockCategory={!!vm.editingBudgetId}
-      />
     </SafeAreaView>
   );
 }
@@ -152,7 +133,7 @@ export function BudgetsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background, // #F9F9FB
+    backgroundColor: Colors.dark.background,
   },
   loader: {
     flex: 1,
@@ -164,11 +145,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,          // user spec: 24px
+    paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: '#FFFFFF',
     borderBottomColor: '#E5E7EB',
-    borderBottomWidth: 0.2
+    borderBottomWidth: 0.2,
   },
   navLeft: {
     flexDirection: 'row',
@@ -190,7 +171,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
-    paddingHorizontal: 24,          // user spec: 24px
+    paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 16,
   },
@@ -230,13 +211,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   fillSafe: {
-    backgroundColor: '#1A73E8',     // Brand blue progress indicator
+    backgroundColor: '#1A73E8',
   },
   fillOver: {
     backgroundColor: Colors.dark.red,
   },
   listSection: {
-    paddingHorizontal: 16,          // user spec: 24px
+    paddingHorizontal: 16,
     paddingTop: 16,
   },
   sectionHeader: {
@@ -257,7 +238,7 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 5,                // design spec: 5px
+    borderRadius: 5,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     padding: 24,
@@ -267,7 +248,7 @@ const styles = StyleSheet.create({
   emptyIconCircle: {
     width: 52,
     height: 52,
-    borderRadius: 5,                // design spec: 5px
+    borderRadius: 5,
     backgroundColor: Colors.dark.backgroundSelected,
     justifyContent: 'center',
     alignItems: 'center',

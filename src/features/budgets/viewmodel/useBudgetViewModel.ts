@@ -7,7 +7,7 @@ import {
 } from "@/features/transactions/model/transaction.model";
 import { transactionRepository } from "@/features/transactions/model/transaction.repository";
 import { useAuthStore } from "@/store/auth";
-import { useUiStore } from "@/store/ui";
+
 import { useCallback, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { Budget } from "../model/budget.model";
@@ -63,9 +63,8 @@ export function useBudgetViewModel(): BudgetViewModel {
     year: now.getFullYear(),
   });
 
-  // Modal form states
-  const modalVisible = useUiStore((state) => state.addBudgetModalVisible);
-  const setModalVisible = useUiStore((state) => state.setAddBudgetModalVisible);
+  // Modal form states — budget form is now a full page, stubs kept for interface compatibility
+  const [modalVisible, setModalVisible] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [limitAmount, setLimitAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);

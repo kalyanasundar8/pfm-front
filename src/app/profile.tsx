@@ -14,17 +14,16 @@ import { useAuthStore } from '@/store/auth';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useRouter } from 'expo-router';
 import {
+  ArrowLeft,
   Bell,
   ChevronRight,
   CircleHelp,
   Globe,
   Lock,
   LogOut,
-  Menu,
   Trash2,
   User,
 } from 'lucide-react-native';
-import { useUiStore } from '@/store/ui';
 import {
   isSmsTrackingEnabled,
   requestSmsPermission,
@@ -114,12 +113,13 @@ export default function ProfileScreen() {
       <View style={styles.navbar}>
         <TouchableOpacity
           style={styles.navIconBtn}
-          onPress={() => useUiStore.getState().setSidebarOpen(true)}
+          onPress={() => router.back()}
           activeOpacity={0.8}
         >
-          <Menu size={22} color={Colors.dark.text} />
+          <ArrowLeft size={22} color={Colors.dark.text} />
         </TouchableOpacity>
         <Text style={styles.navbarTitle}>Profile</Text>
+        <View style={styles.navIconBtn} />
       </View>
 
       <ScrollView
@@ -209,17 +209,18 @@ const styles = StyleSheet.create({
   navbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderColor: '#E5E7EB',
-    gap: 12,
   },
   navIconBtn: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   navbarTitle: {
     fontFamily: Fonts.sansBold,

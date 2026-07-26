@@ -3,8 +3,14 @@ import axios from "axios";
 
 // Deployed backend API base URL
 const getBaseUrl = () => {
-  return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
-  // return `http://10.38.28.88:3000/v1`;
+  // Option 1: Live Deployed Hostinger Backend (Works everywhere: Tunnel, Cellular, Wifi, Emulator)
+  // return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
+
+  // Option 2: Local Backend on Android Emulator
+  return "https://minor-dynamic-revolution-entirely.trycloudflare.com/v1";
+
+  // Option 3: Local Backend on Physical Phone (Must be on same Wi-Fi & run 'npx expo start')
+  // return "http://10.59.87.54:3000/v1";
 };
 
 export const API_BASE_URL = getBaseUrl();
@@ -14,12 +20,14 @@ export const api = axios.create({
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",
+    "bypass-tunnel-reminder": "true",
   },
 });
 
 api.interceptors.request.use(
   async (config) => {
     try {
+      config.headers["bypass-tunnel-reminder"] = "true";
       // Force API_BASE_URL to bypass any cached AsyncStorage values
       config.baseURL = API_BASE_URL;
 

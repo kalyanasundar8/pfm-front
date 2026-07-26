@@ -136,14 +136,8 @@ function AppLayout() {
   const segments = useSegments();
   const router = useRouter();
 
-  // Read global modal visibility from UI store
-  const isAnyModalOpen = useUiStore((state) =>
-    state.addTransactionModalVisible ||
-    state.addAccountModalVisible ||
-    state.addCategoryModalVisible ||
-    state.filterModalVisible ||
-    state.addBudgetModalVisible
-  );
+  // Filter modal still uses bottom sheet overlay
+  const isAnyModalOpen = useUiStore((state) => state.filterModalVisible);
 
   const [loaded, error] = useFonts({
     InstrumentSans_400Regular,
@@ -287,10 +281,24 @@ function AppLayout() {
             }}
           />
           <Tabs.Screen
+            name="add-transaction"
+            options={{ href: null }}
+          />
+          <Tabs.Screen
+            name="add-account"
+            options={{ href: null }}
+          />
+          <Tabs.Screen
+            name="add-budget"
+            options={{ href: null }}
+          />
+          <Tabs.Screen
+            name="manage-categories"
+            options={{ href: null }}
+          />
+          <Tabs.Screen
             name="profile"
-            options={{
-              href: null,
-            }}
+            options={{ href: null }}
           />
           {/* Hide other files from the tab bar if they are created by expo-router auto-discovery */}
           <Tabs.Screen

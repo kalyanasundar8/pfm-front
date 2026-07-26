@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import type { Account, Category, TransactionType } from '../../model/transaction.model';
 import { CategoryIcon } from './CategoryIcons';
+import { CategoryDropdown } from './CategoryDropdown';
+import { AccountDropdown } from '@/features/accounts/view/components/AccountDropdown';
 import { DateTimePickerModal } from './DateTimePickerModal';
 
 interface AddTransactionModalProps {
@@ -265,28 +267,18 @@ export function AddTransactionModal({
 
           {/* Account */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Account</Text>
-            {accounts.length === 0 ? (
-              <View style={styles.noAccountsContainer}>
-                <Text style={styles.noAccountsText}>No accounts created</Text>
-                <TouchableOpacity style={styles.noAccountsBtn} onPress={onAddAccountPress}>
-                  <Text style={styles.noAccountsBtnText}>Add Account</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.chips}>
-                {accounts.map((acc) => (
-                  <TouchableOpacity
-                    key={acc.id}
-                    style={[styles.chip, accountId === acc.id && styles.chipSelected]}
-                    onPress={() => setAccountId(acc.id)}
-                  >
-                    <Text style={styles.chipText}>{acc.account_name}</Text>
-                    {accountId === acc.id && <Check size={14} color="#1A73E8" />}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
+            <View style={styles.accountLabelRow}>
+              <Text style={styles.label}>Account</Text>
+              <TouchableOpacity onPress={onAddAccountPress}>
+                <Text style={styles.addAccountLink}>+ Create Account</Text>
+              </TouchableOpacity>
+            </View>
+            <AccountDropdown
+              accounts={accounts}
+              selectedAccountId={accountId}
+              onSelectAccount={setAccountId}
+              onAddAccountPress={onAddAccountPress}
+            />
           </View>
 
           {/* Category */}
@@ -297,19 +289,12 @@ export function AddTransactionModal({
                 <Text style={styles.addAccountLink}>+ Create Category</Text>
               </TouchableOpacity>
             </View>
-            <View style={styles.chips}>
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.chip, categoryId === cat.id && styles.chipSelected]}
-                  onPress={() => setCategoryId(cat.id)}
-                >
-                  <CategoryIcon name={cat.icon} size={14} color={categoryId === cat.id ? '#1A73E8' : '#6B7280'} />
-                  <Text style={styles.chipText}>{cat.name}</Text>
-                  {categoryId === cat.id && <Check size={14} color="#1A73E8" />}
-                </TouchableOpacity>
-              ))}
-            </View>
+            <CategoryDropdown
+              categories={categories}
+              selectedCategoryId={categoryId}
+              onSelectCategory={setCategoryId}
+              onCreateCategoryPress={onAddCategoryPress}
+            />
           </View>
 
           {/* Notes */}

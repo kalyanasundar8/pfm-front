@@ -1,5 +1,5 @@
 import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import {
@@ -13,10 +13,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccountViewModel } from '../viewmodel/useAccountViewModel';
 import { AccountCard } from './components/AccountCard';
-import { AddAccountModal } from './components/AddAccountModal';
 
 export default function AccountsScreen() {
   const vm = useAccountViewModel();
+  const router = useRouter();
 
   useFocusEffect(
     useCallback(() => {
@@ -56,7 +56,7 @@ export default function AccountsScreen() {
           <View style={styles.netWorthHeader}>
             <View>
               <Text style={styles.netWorthLabel}>Net Worth</Text>
-              <Text style={styles.netWorthSub}>Across all assets & liabilities</Text>
+              <Text style={styles.netWorthSub}>Across all assets &amp; liabilities</Text>
             </View>
             <Text style={styles.netWorthAmount}>
               {vm.formatCurrency(vm.netWorth)}
@@ -109,28 +109,10 @@ export default function AccountsScreen() {
         </View>
       </ScrollView>
 
-      {/* FAB to add account */}
-      <TouchableOpacity style={styles.fab} onPress={vm.openModal}>
+      {/* FAB — navigates to full-page Add Account */}
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/add-account')}>
         <Plus size={26} color="#FFFFFF" />
       </TouchableOpacity>
-
-      {/* Add Account Modal */}
-      <AddAccountModal
-        visible={vm.modalVisible}
-        onClose={vm.closeModal}
-        accountName={vm.accountName}
-        setAccountName={vm.setAccountName}
-        accountType={vm.accountType}
-        setAccountType={vm.setAccountType}
-        bankName={vm.bankName}
-        setBankName={vm.setBankName}
-        last4={vm.last4}
-        setLast4={vm.setLast4}
-        balance={vm.balance}
-        setBalance={vm.setBalance}
-        submitting={vm.submitting}
-        onSubmit={vm.handleCreateAccount}
-      />
     </SafeAreaView>
   );
 }
@@ -150,7 +132,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,          // user spec: 24px
+    paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
   },
@@ -187,7 +169,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 16,            // 14px top and bottom padding
+    paddingTop: 16,
   },
   netWorthLabel: {
     fontFamily: Fonts.sansBold,
@@ -208,16 +190,16 @@ const styles = StyleSheet.create({
   },
   summaryRow: {
     flexDirection: 'row',
-    gap: 0,                         // 24px gap
-    paddingVertical: 14,            // 14px top/bottom padding
+    gap: 0,
+    paddingVertical: 14,
   },
   summaryCol: {
     flex: 1,
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     padding: 14,
-    borderTopLeftRadius: 4,  // center-align values to match BalanceCard
-    borderBottomLeftRadius: 4,   // center-align values to match BalanceCard
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
   },
   summaryLabel: {
     fontFamily: Fonts.sansBold,
@@ -233,16 +215,16 @@ const styles = StyleSheet.create({
 
   // ── Gray accounts list section ──────────────────────────────────────────
   graySection: {
-    backgroundColor: Colors.dark.background, // Match signup page background (#F9F9FB)
-    paddingHorizontal: 16,          // user spec: 24px
-    paddingTop: 24,                 // 24px margin top
+    backgroundColor: Colors.dark.background,
+    paddingHorizontal: 16,
+    paddingTop: 24,
     flex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.one,      // 16
+    marginBottom: Spacing.one,
   },
   sectionTitle: {
     fontFamily: Fonts.sansBold,
@@ -272,7 +254,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: Spacing.two,             // 16
+    right: Spacing.two,
     bottom: BottomTabInset,
     ...ButtonSystem.fab,
   },

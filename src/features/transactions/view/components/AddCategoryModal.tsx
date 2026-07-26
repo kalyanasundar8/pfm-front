@@ -283,8 +283,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   iconCell: {
-    width: '20%', // 5 columns per row perfectly filling 100% width
-    aspectRatio: 1,
+    width: '20%',
+    height: 52,
     backgroundColor: 'transparent',
     borderWidth: 0.5,
     borderColor: '#E5E7EB',

@@ -18,9 +18,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTransactionViewModel } from '../viewmodel/useTransactionViewModel';
 
-import { AddAccountModal } from '@/features/accounts/view/components/AddAccountModal';
-import { AddCategoryModal } from './components/AddCategoryModal';
-import { AddTransactionModal } from './components/AddTransactionModal';
 import { BalanceCard } from './components/BalanceCard';
 import { FilterModal } from './components/FilterModal';
 import { MonthPickerDropdown } from './components/MonthPickerDropdown';
@@ -92,7 +89,6 @@ export default function TransactionsScreen() {
           >
             <Text style={styles.avatarText}>{initials}</Text>
           </TouchableOpacity>
-          {/* <Text style={styles.navUserName} numberOfLines={1}>{displayName}</Text> */}
         </View>
 
         {/* Right: reports + filter icons */}
@@ -145,7 +141,7 @@ export default function TransactionsScreen() {
                   group={group}
                   formatCurrency={vm.formatCurrency}
                   defaultExpanded
-                  onItemPress={vm.openEditModal}
+                  onItemPress={(tx) => router.push(`/add-transaction?edit=${tx.id}`)}
                 />
               ))}
               <Text style={styles.caughtUpText}>YOU&apos;RE CAUGHT UP ALL</Text>
@@ -156,69 +152,12 @@ export default function TransactionsScreen() {
         </View>
       </ScrollView>
 
-      {/* ── FAB (borderRadius stays 28 to remain circular) ────────────── */}
-      <TouchableOpacity style={styles.fab} onPress={vm.openModal}>
+      {/* ── FAB — navigates to full-page Add Transaction ─────────────── */}
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/add-transaction')}>
         <Plus size={26} color="#FFFFFF" />
       </TouchableOpacity>
 
-      <AddTransactionModal
-        visible={vm.modalVisible}
-        onClose={vm.closeModal}
-        txType={vm.txType}
-        setTxType={vm.setTxType}
-        amount={vm.amount}
-        setAmount={vm.setAmount}
-        merchantName={vm.merchantName}
-        setMerchantName={vm.setMerchantName}
-        accountId={vm.accountId}
-        setAccountId={vm.setAccountId}
-        categoryId={vm.categoryId}
-        setCategoryId={vm.setCategoryId}
-        note={vm.note}
-        setNote={vm.setNote}
-        submitting={vm.submitting}
-        onSubmit={vm.handleAddTransaction}
-        accounts={vm.accounts}
-        categories={vm.categories}
-        onAddAccountPress={() => vm.setAddAccountModalVisible(true)}
-        onAddCategoryPress={() => vm.setAddCategoryModalVisible(true)}
-        transferTargetType={vm.transferTargetType}
-        setTransferTargetType={vm.setTransferTargetType}
-        transferTargetAccountId={vm.transferTargetAccountId}
-        setTransferTargetAccountId={vm.setTransferTargetAccountId}
-        transferTargetPerson={vm.transferTargetPerson}
-        setTransferTargetPerson={vm.setTransferTargetPerson}
-        transactionDateTime={vm.transactionDateTime}
-        setTransactionDateTime={vm.setTransactionDateTime}
-        isEdit={!!vm.editingTransactionId}
-      />
-
-      <AddAccountModal
-        visible={vm.addAccountModalVisible}
-        onClose={() => vm.setAddAccountModalVisible(false)}
-        accountName={vm.newAccountName}
-        setAccountName={vm.setNewAccountName}
-        accountType={vm.newAccountType}
-        setAccountType={vm.setNewAccountType}
-        bankName={vm.newBankName}
-        setBankName={vm.setNewBankName}
-        last4={vm.newLast4}
-        setLast4={vm.setNewLast4}
-        balance={vm.newBalance}
-        setBalance={vm.setNewBalance}
-        submitting={vm.submittingAccount}
-        onSubmit={vm.handleCreateAccountDirect}
-      />
-
-      <AddCategoryModal
-        visible={vm.addCategoryModalVisible}
-        onClose={() => vm.setAddCategoryModalVisible(false)}
-        onSubmit={vm.handleCreateCategory}
-        categories={vm.categories}
-        onUpdateCategory={vm.handleUpdateCategory}
-        onDeleteCategory={vm.handleDeleteCategory}
-      />
-
+      {/* Filter Modal stays as bottom sheet — it's a filter overlay, not a creation form */}
       <FilterModal
         visible={vm.filterModalVisible}
         onClose={() => vm.setFilterModalVisible(false)}

@@ -154,9 +154,8 @@ export function useTransactionViewModel(): TransactionViewModel {
     year: now.getFullYear(),
   });
 
-  // ── Modal state ───────────────────────────────────────────────────────────
-  const modalVisible = useUiStore((state) => state.addTransactionModalVisible);
-  const setModalVisible = useUiStore((state) => state.setAddTransactionModalVisible);
+  // ── Modal state — transaction form is now a full page; keeping stubs for interface compatibility
+  const [modalVisible, setModalVisible] = useState(false);
   const [txType, setTxType] = useState<TransactionType>('expense');
   const [amount, setAmount] = useState('');
   const [merchantName, setMerchantName] = useState('');
@@ -191,9 +190,8 @@ export function useTransactionViewModel(): TransactionViewModel {
     setSelectedFilterCategoryId('');
   }, []);
 
-  // ── Add Account modal direct flow ──────────────────────────────────────────
-  const addAccountModalVisible = useUiStore((state) => state.addAccountModalVisible);
-  const setAddAccountModalVisible = useUiStore((state) => state.setAddAccountModalVisible);
+  // ── Add Account modal direct flow (now uses router navigation, stubs for interface compat)
+  const [addAccountModalVisible, setAddAccountModalVisible] = useState(false);
   const [newAccountName, setNewAccountName] = useState('');
   const [newAccountType, setNewAccountType] = useState('checking');
   const [newBankName, setNewBankName] = useState('');
@@ -201,9 +199,8 @@ export function useTransactionViewModel(): TransactionViewModel {
   const [newBalance, setNewBalance] = useState('');
   const [submittingAccount, setSubmittingAccount] = useState(false);
 
-  // ── Add Category modal direct flow ─────────────────────────────────────────
-  const addCategoryModalVisible = useUiStore((state) => state.addCategoryModalVisible);
-  const setAddCategoryModalVisible = useUiStore((state) => state.setAddCategoryModalVisible);
+  // ── Add Category modal direct flow (now uses router navigation, stubs for interface compat)
+  const [addCategoryModalVisible, setAddCategoryModalVisible] = useState(false);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const fetchData = useCallback(async () => {

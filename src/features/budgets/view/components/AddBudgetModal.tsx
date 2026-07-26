@@ -4,6 +4,7 @@ import { AnimatedModal } from '@/components/ui/animated-modal';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import type { Category } from '@/features/transactions/model/transaction.model';
 import { CategoryIcon } from '@/features/transactions/view/components/CategoryIcons';
+import { CategoryDropdown } from '@/features/transactions/view/components/CategoryDropdown';
 import { Check, X } from 'lucide-react-native';
 import React from 'react';
 import {
@@ -63,24 +64,12 @@ export function AddBudgetModal({
           {/* Category selection */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Select Category</Text>
-            <View style={styles.chips}>
-              {categories.map((cat) => {
-                const isSelected = selectedCategoryId === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.chip, isSelected && styles.chipSelected]}
-                    onPress={() => !lockCategory && setSelectedCategoryId(cat.id)}
-                    disabled={lockCategory}
-                    activeOpacity={lockCategory ? 1 : 0.8}
-                  >
-                    <CategoryIcon name={cat.icon} size={14} color={isSelected ? '#1A73E8' : '#6B7280'} />
-                    <Text style={styles.chipText}>{cat.name}</Text>
-                    {isSelected && <Check size={14} color="#1A73E8" />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <CategoryDropdown
+              categories={categories}
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={setSelectedCategoryId}
+              disabled={lockCategory}
+            />
           </View>
 
           {/* Limit input */}

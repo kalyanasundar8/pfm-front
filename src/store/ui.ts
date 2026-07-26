@@ -8,16 +8,9 @@ interface UiState {
   setSidebarOpen: (open: boolean) => void;
   searchVisible: boolean;
   setSearchVisible: (open: boolean) => void;
-  addTransactionModalVisible: boolean;
-  setAddTransactionModalVisible: (open: boolean) => void;
-  addAccountModalVisible: boolean;
-  setAddAccountModalVisible: (open: boolean) => void;
-  addCategoryModalVisible: boolean;
-  setAddCategoryModalVisible: (open: boolean) => void;
+  // Filter modal stays as bottom sheet (filter overlay, not a creation form)
   filterModalVisible: boolean;
   setFilterModalVisible: (open: boolean) => void;
-  addBudgetModalVisible: boolean;
-  setAddBudgetModalVisible: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -25,15 +18,6 @@ export const useUiStore = create<UiState>((set) => ({
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   searchVisible: false,
   setSearchVisible: (open) => set({ searchVisible: open }),
-  addTransactionModalVisible: false,
-  setAddTransactionModalVisible: (open) =>
-    set({ addTransactionModalVisible: open }),
-  addAccountModalVisible: false,
-  setAddAccountModalVisible: (open) => set({ addAccountModalVisible: open }),
-  addCategoryModalVisible: false,
-  setAddCategoryModalVisible: (open) => set({ addCategoryModalVisible: open }),
   filterModalVisible: false,
   setFilterModalVisible: (open) => set({ filterModalVisible: open }),
-  addBudgetModalVisible: false,
-  setAddBudgetModalVisible: (open) => set({ addBudgetModalVisible: open }),
 }));
