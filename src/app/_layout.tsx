@@ -130,6 +130,9 @@ function SearchTabButton() {
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync().catch(() => { });
 
+import { startAutomaticSmsListener, stopAutomaticSmsListener, resetSmsListenerFlag } from '@/utils/bank-sms-parser';
+import { isSmsTrackingEnabled } from '@/utils/sms-auth';
+
 function AppLayout() {
   const { isAuthenticated, isChecking, checkSession } = useAuthStore();
   const insets = useSafeAreaInsets();
@@ -151,6 +154,22 @@ function AppLayout() {
   useEffect(() => {
     checkSession();
   }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      // Reset the listener flag so it re-registers correctly after login/re-auth
+      resetSmsListenerFlag();
+      // Only start the SMS listener if the user had it enabled
+      isSmsTrackingEnabled().then((enabled) => {
+        if (enabled) {
+          startAutomaticSmsListener(useAuthStore.getState().token ?? undefined);
+        }
+      });
+    } else {
+      // Stop listener and polling when user logs out or is unauthenticated
+      stopAutomaticSmsListener();
+    }
+  }, [isAuthenticated]);
 
   // Monitor auth state and automatically redirect
   useEffect(() => {

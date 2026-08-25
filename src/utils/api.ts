@@ -3,14 +3,11 @@ import axios from "axios";
 
 // Deployed backend API base URL
 const getBaseUrl = () => {
-  // Option 1: Live Deployed Hostinger Backend (Works everywhere: Tunnel, Cellular, Wifi, Emulator)
+  // Option 1: Live Deployed Hostinger Backend (Production)
   // return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
 
-  // Option 2: Local Backend on Android Emulator
-  return "https://minor-dynamic-revolution-entirely.trycloudflare.com/v1";
-
-  // Option 3: Local Backend on Physical Phone (Must be on same Wi-Fi & run 'npx expo start')
-  // return "http://10.59.87.54:3000/v1";
+  // Option 2: Cloudflare Tunnel for Local Testing (uncomment when testing local pfm-server)
+  return "https://sleeve-iso-clara-several.trycloudflare.com/v1";
 };
 
 export const API_BASE_URL = getBaseUrl();

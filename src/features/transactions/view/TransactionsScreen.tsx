@@ -2,13 +2,16 @@ import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constant
 import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
 import { requestSmsPermission } from '@/utils/sms-auth';
+import { syncSmsInbox } from '@/utils/bank-sms-parser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BarChart3, Plus, SlidersHorizontal } from 'lucide-react-native';
-import React, { useCallback, useEffect } from 'react';
+import { BarChart3, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -26,7 +29,65 @@ import { TransactionGroup } from './components/TransactionGroup';
 export default function TransactionsScreen() {
   const vm = useTransactionViewModel();
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, token } = useAuthStore();
+
+  const [isFetchingSms, setIsFetchingSms] = useState(false);
+
+  const handleFetchTransactionsFromSms = async (showFeedback: boolean = true) => {
+    if (isFetchingSms) return;
+    setIsFetchingSms(true);
+
+    try {
+      if (Platform.OS === 'android') {
+        const hasPermission = await requestSmsPermission();
+        if (!hasPermission) {
+          if (showFeedback) {
+            Alert.alert(
+              'Permission Required',
+              'SMS permission is required to fetch bank transactions. Please allow SMS permission in your device Settings → Apps → pfm → Permissions.'
+            );
+          }
+          await vm.fetchData();
+          return;
+        }
+
+        const result = await syncSmsInbox(token ?? undefined);
+        await vm.fetchData();
+
+        if (showFeedback) {
+          if (result.uploaded > 0) {
+            Alert.alert(
+              '✅ Transactions Synced',
+              `Successfully imported ${result.uploaded} new transaction${result.uploaded > 1 ? 's' : ''} from your bank SMS!`
+            );
+          } else if (result.found > 0 && result.uploaded === 0) {
+            // SMS were found & parsed but failed to upload — likely API/network issue
+            Alert.alert(
+              '⚠️ Sync Failed',
+              `Found ${result.found} bank SMS but could not save to server. Check your internet connection and try again.`
+            );
+          } else if (result.found === 0) {
+            Alert.alert(
+              'No Transactions Found',
+              'No new bank or UPI transaction messages were found in the last 30 days of your SMS inbox.'
+            );
+          }
+        }
+      } else {
+        await vm.fetchData();
+        if (showFeedback) {
+          Alert.alert('Refreshed', 'Transaction list updated.');
+        }
+      }
+    } catch (err) {
+      console.error('[Fetch SMS Transactions] Error:', err);
+      if (showFeedback) {
+        Alert.alert('Sync Error', 'Failed to fetch transactions from SMS. Please try again.');
+      }
+    } finally {
+      setIsFetchingSms(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -99,6 +160,18 @@ export default function TransactionsScreen() {
             onSelect={vm.setSelectedPeriod}
             label={vm.periodLabel}
           />
+          <TouchableOpacity
+            style={styles.navIconBtn}
+            onPress={() => handleFetchTransactionsFromSms(true)}
+            disabled={isFetchingSms}
+            activeOpacity={0.7}
+          >
+            {isFetchingSms ? (
+              <ActivityIndicator size="small" color="#1A73E8" />
+            ) : (
+              <RefreshCw size={18} color="#1A73E8" />
+            )}
+          </TouchableOpacity>
           <TouchableOpacity style={styles.navIconBtn} onPress={() => router.push('/analytics')}>
             <BarChart3 size={18} color={Colors.dark.text} />
           </TouchableOpacity>
@@ -111,7 +184,17 @@ export default function TransactionsScreen() {
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetchingSms}
+            onRefresh={() => handleFetchTransactionsFromSms(false)}
+            colors={['#1A73E8']}
+            tintColor="#1A73E8"
+          />
+        }
+      >
         {/* ── White section: balance ───────────────────────────────────── */}
         <View style={styles.whiteSection}>
           <BalanceCard
@@ -157,7 +240,7 @@ export default function TransactionsScreen() {
         <Plus size={26} color="#FFFFFF" />
       </TouchableOpacity>
 
-      {/* Filter Modal stays as bottom sheet — it's a filter overlay, not a creation form */}
+      {/* Filter Modal */}
       <FilterModal
         visible={vm.filterModalVisible}
         onClose={() => vm.setFilterModalVisible(false)}

@@ -8,7 +8,8 @@
     "scheme": "pfmfront",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.sundar318.pfmfront"
     },
     "android": {
       "usesCleartextTraffic": true,
@@ -19,7 +20,16 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.sundar318.pfmfront"
+      "package": "com.sundar318.pfmfront",
+      "permissions": [
+        "RECEIVE_SMS",
+        "READ_SMS",
+        "RECEIVE_BOOT_COMPLETED",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
     },
     "web": {
       "output": "static",
@@ -39,7 +49,8 @@
       ],
       "expo-secure-store",
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/withBankSmsPlugin"
     ],
     "experiments": {
       "typedRoutes": true

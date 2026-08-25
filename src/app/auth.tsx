@@ -459,7 +459,6 @@ export default function AuthScreen() {
                     </View>
                   )}
                 </View>
-                {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
             )}
 
@@ -497,7 +496,6 @@ export default function AuthScreen() {
                     </View>
                   )}
                 </View>
-                {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
             )}
 
@@ -536,7 +534,6 @@ export default function AuthScreen() {
                     </View>
                   )}
                 </View>
-                {loading && <ActivityIndicator color="#1A73E8" style={{ marginTop: Spacing.two }} />}
               </>
             )}
           </View>

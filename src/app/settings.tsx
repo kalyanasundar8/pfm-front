@@ -1,6 +1,7 @@
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useRouter } from 'expo-router';
 import {
+  ArrowLeft,
   Bell,
   ChevronRight,
   Globe,
@@ -25,14 +26,22 @@ export default function SettingsScreen() {
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.push('/profile');
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.navbar}>
-        <TouchableOpacity onPress={() => router.back()} activeOpacity={0.8}>
-          <Text style={styles.backText}>Back</Text>
+        <TouchableOpacity style={styles.navIconBtn} onPress={handleBack} activeOpacity={0.8}>
+          <ArrowLeft size={22} color={Colors.dark.text} />
         </TouchableOpacity>
         <Text style={styles.navbarTitle}>Settings</Text>
-        <View style={{ width: 36 }} />
+        <View style={styles.navIconBtn} />
       </View>
 
       <View style={styles.content}>
@@ -124,10 +133,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  backText: {
-    fontFamily: Fonts.sansSemiBold,
-    fontSize: 13,
-    color: Colors.dark.blue,
+  navIconBtn: {
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   navbarTitle: {
     fontFamily: Fonts.sansBold,

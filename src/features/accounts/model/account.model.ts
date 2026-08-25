@@ -11,9 +11,9 @@ export interface Account {
 
 /** Formats a paisa integer into a ₹ Indian-locale currency string. */
 export function formatCurrency(paisa: number, maxFractionDigits = 2): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     maximumFractionDigits: maxFractionDigits,
   }).format(paisa);
 }
