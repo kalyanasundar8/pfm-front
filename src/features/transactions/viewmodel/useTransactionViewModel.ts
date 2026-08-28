@@ -3,7 +3,7 @@
 // The View (TransactionsScreen) calls these hooks/actions; it never touches
 // the repository or model directly.
 
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
@@ -203,11 +203,29 @@ export function useTransactionViewModel(): TransactionViewModel {
   const [addCategoryModalVisible, setAddCategoryModalVisible] = useState(false);
 
   // ── Actions ───────────────────────────────────────────────────────────────
+  // fetchData has a 500ms debounce + in-flight guard to prevent the
+  // useFocusEffect + useEffect([isAuthenticated]) from firing simultaneously.
+  const fetchDataTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFetchingRef = React.useRef(false);
+
   const fetchData = useCallback(async () => {
     if (!isAuthenticated) {
-      setLoading(false); // Don't hang on loading if unauthenticated
+      setLoading(false);
       return;
     }
+
+    // If already fetching, skip
+    if (isFetchingRef.current) return;
+
+    // Debounce: cancel any pending call and wait 300ms
+    if (fetchDataTimerRef.current) clearTimeout(fetchDataTimerRef.current);
+    await new Promise<void>(resolve => {
+      fetchDataTimerRef.current = setTimeout(resolve, 300);
+    });
+    // After debounce, check again (another call may have set the flag)
+    if (isFetchingRef.current) return;
+
+    isFetchingRef.current = true;
     setLoading(true);
     try {
       const [txs, accs, cats, iconMap] = await Promise.all([
@@ -237,6 +255,7 @@ export function useTransactionViewModel(): TransactionViewModel {
       console.error('[TransactionViewModel] fetchData error', err);
     } finally {
       setLoading(false);
+      isFetchingRef.current = false; // allow future calls
     }
   }, [isAuthenticated]);
 
@@ -460,28 +479,9 @@ export function useTransactionViewModel(): TransactionViewModel {
     }
   }, [newAccountName, newAccountType, newBankName, newLast4, newBalance, fetchData]);
 
-  // ── Derived values ────────────────────────────────────────────────────────
-  const totalBalance = useMemo(
-    () => accounts.reduce((acc, curr) => acc + curr.balance, 0),
-    [accounts]
-  );
-
-  const cardIncome = useMemo(
-    () => transactions.filter(tx => tx.type === 'income').reduce((s, tx) => s + tx.amount, 0),
-    [transactions]
-  );
-  const cardExpense = useMemo(
-    () => transactions.filter(tx => tx.type === 'expense').reduce((s, tx) => s + tx.amount, 0),
-    [transactions]
-  );
-  const cardTransfer = useMemo(
-    () => transactions.filter(tx => tx.type === 'transfer').reduce((s, tx) => s + tx.amount, 0),
-    [transactions]
-  );
-
-  /** Filter transactions to the selected month/year, then apply advanced filters, then group */
-  const groupedTransactions = useMemo<TransactionGroup[]>(() => {
-    const filtered = transactions.filter(tx => {
+  // ── Filtered & Grouped Transactions ─────────────────────────────────────
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter(tx => {
       // 1. Month/Year selection filter (Only if custom dates are NOT set!)
       const hasCustomDateRange = startDate.trim() !== '' || endDate.trim() !== '';
       if (!hasCustomDateRange) {
@@ -526,8 +526,30 @@ export function useTransactionViewModel(): TransactionViewModel {
 
       return true;
     });
-    return groupTransactionsByDate(filtered);
   }, [transactions, search, selectedPeriod, startDate, endDate, minAmount, maxAmount, selectedFilterCategoryId]);
+
+  // ── Derived values (for the selected month/period) ───────────────────────
+  const totalBalance = useMemo(
+    () => accounts.reduce((acc, curr) => acc + curr.balance, 0),
+    [accounts]
+  );
+
+  const cardIncome = useMemo(
+    () => filteredTransactions.filter(tx => tx.type === 'income').reduce((s, tx) => s + tx.amount, 0),
+    [filteredTransactions]
+  );
+  const cardExpense = useMemo(
+    () => filteredTransactions.filter(tx => tx.type === 'expense').reduce((s, tx) => s + tx.amount, 0),
+    [filteredTransactions]
+  );
+  const cardTransfer = useMemo(
+    () => filteredTransactions.filter(tx => tx.type === 'transfer').reduce((s, tx) => s + tx.amount, 0),
+    [filteredTransactions]
+  );
+
+  const groupedTransactions = useMemo<TransactionGroup[]>(() => {
+    return groupTransactionsByDate(filteredTransactions);
+  }, [filteredTransactions]);
 
   const periodLabel = `${MONTH_NAMES[selectedPeriod.month]} ${selectedPeriod.year}`;
 

@@ -13,6 +13,18 @@ export const transactionRepository = {
     return data?.items || data || [];
   },
 
+  /** Fetch a single transaction by ID */
+  async fetchTransactionById(id: string): Promise<Transaction | null> {
+    try {
+      const res = await api.get(`/transactions/${id}`);
+      const data = res.data?.data || res.data;
+      return data || null;
+    } catch (err) {
+      console.error(`[transactionRepository] fetchTransactionById error for ${id}:`, err);
+      return null;
+    }
+  },
+
   /** Fetch all accounts for the authenticated user */
   async fetchAccounts(): Promise<Account[]> {
     const res = await api.get('/accounts');
@@ -52,5 +64,37 @@ export const transactionRepository = {
   /** Update an existing transaction */
   async updateTransaction(id: string, payload: Partial<CreateTransactionPayload>): Promise<void> {
     await api.patch(`/transactions/${id}`, payload);
+  },
+
+  /** Delete a single transaction */
+  async deleteTransaction(id: string): Promise<void> {
+    await api.delete(`/transactions/${id}`);
+  },
+
+  /** Delete ALL transactions that were imported from bank SMS (source = 'upi_sms').
+   *  Used to wipe corrupted old data before a clean re-sync.
+   *  Returns the number of transactions deleted.
+   */
+  async bulkDeleteSmsTransactions(): Promise<number> {
+    const res = await api.get('/transactions?limit=500');
+    const data = res.data?.data || res.data;
+    const all: Transaction[] = data?.items || data || [];
+
+    const smsOnes = all.filter(
+      (tx: any) => tx.source === 'upi_sms' || tx.note?.startsWith('Auto-parsed:')
+    );
+
+    let deleted = 0;
+    for (const tx of smsOnes) {
+      try {
+        await api.delete(`/transactions/${tx.id}`);
+        deleted++;
+        // Small delay to avoid throttling
+        await new Promise(r => setTimeout(r, 150));
+      } catch (err) {
+        console.error(`[transactionRepository] failed to delete ${tx.id}:`, err);
+      }
+    }
+    return deleted;
   },
 };

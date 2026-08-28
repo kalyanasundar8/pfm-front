@@ -96,12 +96,13 @@ export interface CreateTransactionPayload {
  * @param paisa  Amount in the smallest unit (paisa). e.g. 3000000 → ₹30,000
  * @param maxFractionDigits  How many decimal places to show (default 2)
  */
-export function formatCurrency(paisa: number, maxFractionDigits = 2): string {
+export function formatCurrency(amount: number, maxFractionDigits = 2): string {
+  const val = Number(amount || 0);
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
     maximumFractionDigits: maxFractionDigits,
-  }).format(paisa);
+  }).format(val);
 }
 
 /**
@@ -114,7 +115,12 @@ export function groupTransactionsByDate(transactions: Transaction[]): Transactio
     const date = new Date(tx.transaction_date);
     const dayName = date.toLocaleDateString('en-US', { weekday: 'long' });
     const monthDay = date.toLocaleDateString('en-US', { month: 'long', day: '2-digit' });
-    const dateKey = date.toISOString().split('T')[0]; // YYYY-MM-DD for stable sort key
+    
+    // Use local timezone YYYY-MM-DD so dateKey strictly aligns with dayName & monthDay
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${year}-${month}-${day}`;
     const dateStr = `${monthDay}  ${dayName}`;
 
     if (!groups[dateKey]) {

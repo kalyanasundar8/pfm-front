@@ -25,9 +25,13 @@ export function TransactionItem({ item, isLast, onPress }: TransactionItemProps)
   const year2 = String(d.getFullYear()).slice(-2);
   const dateLabel = `${shortDate}/${year2}`;
 
+  const amountVal = Number(item.amount || 0);
   const amountStr =
     '₹' +
-    new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(item.amount);
+    new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: amountVal % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(amountVal);
 
   return (
     <TouchableOpacity

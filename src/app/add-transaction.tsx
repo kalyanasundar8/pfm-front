@@ -16,7 +16,7 @@ import {
 } from '@/features/transactions/model/transaction.model';
 import { useAuthStore } from '@/store/auth';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Calendar, Check } from 'lucide-react-native';
+import { ArrowLeft, Calendar, Check, Trash2 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -46,7 +46,9 @@ const getFormattedNow = () => {
 
 export default function AddTransactionPage() {
   const router = useRouter();
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  // Expo Router can return params as string | string[] — always take the first value
+  const params = useLocalSearchParams<{ edit?: string | string[] }>();
+  const edit = Array.isArray(params.edit) ? params.edit[0] : params.edit;
   const isEdit = !!edit;
   const { isAuthenticated } = useAuthStore();
 
@@ -100,51 +102,75 @@ export default function AddTransactionPage() {
     }
   }, [isAuthenticated, isEdit]);
 
-  // ── Pre-fill form when editing ────────────────────────────────────────────
+  // ── Initial data load ─────────────────────────────────────────────────────
   useEffect(() => {
-    fetchData().then(async () => {
-      if (isEdit && edit) {
-        try {
-          const allTxs = await transactionRepository.fetchTransactions();
-          const iconMap = await getCategoryIconMap();
-          const tx = allTxs.find(t => t.id === edit);
-          if (!tx) return;
+    fetchData();
+  }, [fetchData]);
 
-          setTxType(tx.type);
-          setAmount(String(tx.amount));
-          setCategoryId(tx.category.id);
-          setAccountId(tx.account.id);
-          setNote(tx.note || '');
+  // ── Pre-fill form when editing ─────────────────────────────────────────────
+  // This is a SEPARATE effect that only watches the 'edit' param.
+  // Expo Router reuses the same screen component between navigations,
+  // so we must reset form state and reload data when 'edit' changes.
+  useEffect(() => {
+    if (!isEdit || !edit) return;
 
-          let cleanMerchant = tx.merchant_name || '';
-          if (tx.type === 'transfer') {
-            if (cleanMerchant.includes('(to ')) {
-              const match = cleanMerchant.match(/\(to (.*?)\)/);
-              if (match) {
-                const targetName = match[1];
-                // We'll refetch accounts after mount so just set target person fallback
-                setTransferTargetType('person');
-                setTransferTargetPerson(targetName);
-              }
-            }
-            const idx = cleanMerchant.indexOf(' (to ');
-            if (idx !== -1) cleanMerchant = cleanMerchant.substring(0, idx);
-          }
-          setMerchantName(cleanMerchant);
+    // Reset form to blank first so old values don't flash
+    setTxType('expense');
+    setAmount('');
+    setMerchantName('');
+    setNote('');
+    setTransactionDateTime(getFormattedNow());
+    setTransferTargetType('account');
+    setTransferTargetAccountId('');
+    setTransferTargetPerson('');
 
-          if (tx.transaction_date) {
-            const d = new Date(tx.transaction_date);
-            const pad = (n: number) => String(n).padStart(2, '0');
-            setTransactionDateTime(
-              `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-            );
-          }
-        } catch (err) {
-          console.error('[AddTransactionPage] edit prefill error', err);
+    const prefill = async () => {
+      try {
+        // Always fetch directly by ID — never rely on a cached list
+        const tx = await transactionRepository.fetchTransactionById(String(edit));
+        if (!tx) {
+          console.warn('[AddTransactionPage] Transaction not found for edit ID:', edit);
+          return;
         }
+
+        setTxType(tx.type);
+        // tx.amount returned from the API is already in Rupees
+        const rupees = Number(tx.amount || 0);
+        setAmount(rupees % 1 === 0 ? String(rupees) : rupees.toFixed(2));
+
+        if (tx.category?.id) setCategoryId(tx.category.id);
+        if (tx.account?.id) setAccountId(tx.account.id);
+        setNote(tx.note || '');
+
+        let cleanMerchant = tx.merchant_name || '';
+        if (tx.type === 'transfer') {
+          if (cleanMerchant.includes('(to ')) {
+            const match = cleanMerchant.match(/\(to (.*?)\)/);
+            if (match) {
+              setTransferTargetType('person');
+              setTransferTargetPerson(match[1]);
+            }
+          }
+          const idx = cleanMerchant.indexOf(' (to ');
+          if (idx !== -1) cleanMerchant = cleanMerchant.substring(0, idx);
+        }
+        setMerchantName(cleanMerchant);
+
+        if (tx.transaction_date) {
+          const d = new Date(tx.transaction_date);
+          const pad = (n: number) => String(n).padStart(2, '0');
+          setTransactionDateTime(
+            `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+          );
+        }
+      } catch (err) {
+        console.error('[AddTransactionPage] edit prefill error', err);
       }
-    });
-  }, []);
+    };
+
+    prefill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edit]);  // Only re-run when the 'edit' ID changes (NOT fetchData/isEdit)
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
@@ -202,6 +228,35 @@ export default function AddTransactionPage() {
     }
   };
 
+  const handleDelete = () => {
+    if (!edit) return;
+    Alert.alert(
+      'Delete Transaction',
+      'Are you sure you want to delete this transaction?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setSubmitting(true);
+            try {
+              await transactionRepository.deleteTransaction(edit);
+              Alert.alert('Deleted', 'Transaction deleted successfully.', [
+                { text: 'OK', onPress: () => router.back() },
+              ]);
+            } catch (err: any) {
+              console.error('[AddTransactionPage] delete error', err);
+              Alert.alert('Error', 'Failed to delete transaction.');
+            } finally {
+              setSubmitting(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.loader}>
@@ -222,7 +277,13 @@ export default function AddTransactionPage() {
             <ArrowLeft size={22} color={Colors.dark.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{isEdit ? 'Edit Transaction' : 'Add Transaction'}</Text>
-          <View style={styles.backBtn} />
+          {isEdit ? (
+            <TouchableOpacity style={styles.backBtn} onPress={handleDelete} activeOpacity={0.8}>
+              <Trash2 size={20} color={Colors.dark.red} />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.backBtn} />
+          )}
         </View>
 
         {/* Scrollable Form */}

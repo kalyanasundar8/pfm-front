@@ -69,3 +69,6 @@ Join our community of developers creating universal apps.
 - The app sends a 6-digit OTP to the email address.
 - After OTP verification, first-time users set a 6-digit PIN.
 - Returning users can log in with their PIN after OTP bootstrap.
+
+## Cloudeflare link creation
+cloudflared tunnel --url http://localhost:3000

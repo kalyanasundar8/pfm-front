@@ -25,8 +25,16 @@ export function TransactionGroup({
   const datePart = parts[0];
   const dayPart = parts[1];
 
-  const fmt = (paisa: number) =>
-    '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(paisa);
+  const fmt = (amount: number) => {
+    const val = Number(amount || 0);
+    return (
+      '₹' +
+      new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: val % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+      }).format(val)
+    );
+  };
 
   return (
     <View style={styles.card}>

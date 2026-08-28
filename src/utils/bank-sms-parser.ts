@@ -22,145 +22,338 @@ export interface ParsedBankMessage {
   amountPaisa: number;
   type: 'expense' | 'income';
   merchantName: string;
+  bankName?: string;
   accountLast4?: string;
+  upiRef?: string;          // UPI transaction ref for deduplication
+  transactionDate?: Date;   // actual date from SMS text (not fetch time)
   rawMessage: string;
 }
 
-// ─── buildResult helper ───────────────────────────────────────────────────────
-function buildResult(message: string, lower: string, amountPaisa: number): ParsedBankMessage {
-  const isExpense =
-    lower.includes('debited') || lower.includes('sent') ||
-    lower.includes('paid') || lower.includes('spent') ||
-    lower.includes('transferred') || lower.includes('withdraw') ||
-    lower.includes('purchase') || lower.includes('deducted');
+// ─── Type detection ──────────────────────────────────────────────────────────
+//
+// Indian bank SMS rules:
+// 1. Mandate execution ("mandate has been successfully executed... debited with Rs...") = EXPENSE
+// 2. Normal UPI/Debit ("Your A/c No.XXXX is debited with Rs... and ... A/c is credited") = EXPENSE (user account debited)
+// 3. Normal Credit / Income ("Your A/c No.XXXX is credited with Rs..." / "SB XXXX Credited by Rs...") = INCOME
+function detectType(lower: string): 'expense' | 'income' {
+  // RULE 1: Mandate executed = expense
+  if (lower.includes('mandate') && (lower.includes('debited') || lower.includes('executed'))) {
+    return 'expense';
+  }
 
-  const type: 'expense' | 'income' = isExpense ? 'expense' : 'income';
+  // RULE 2: User's account was debited -> EXPENSE (even if receiver's account is credited)
+  const hasUserDebited =
+    lower.includes('is debited') ||
+    lower.includes('has been debited') ||
+    lower.includes('was debited') ||
+    lower.includes('account has been debited') ||
+    lower.includes('debited from') ||
+    lower.includes('debited with') ||
+    lower.includes('debited for');
 
-  let merchantName = 'Bank Transaction';
-  const vpaMatch = message.match(/(?:to|by|vpa|at|info-|towards)\s+([A-Za-z0-9._%-]+@[A-Za-z0-9._%-]+)/i);
-  if (vpaMatch && vpaMatch[1]) {
-    merchantName = vpaMatch[1].trim();
-  } else if (lower.includes('google pay') || lower.includes('gpay')) {
-    merchantName = 'Google Pay Transfer';
-  } else if (lower.includes('phonepe')) {
-    merchantName = 'PhonePe Transfer';
-  } else if (lower.includes('paytm')) {
-    merchantName = 'Paytm Transfer';
-  } else {
-    const merchantMatch = message.match(/(?:to|at|towards)\s+([A-Za-z][A-Za-z0-9 ]{2,24})(?:\s|$|[.,])/i);
-    if (merchantMatch && merchantMatch[1]) {
-      const candidate = merchantMatch[1].trim();
-      const skip = ['ac', 'account', 'your', 'rs', 'inr', 'ref', 'on', 'using', 'via', 'the', 'vpa', 'upi'];
-      if (!skip.includes(candidate.toLowerCase())) merchantName = candidate;
+  if (hasUserDebited) {
+    return 'expense';
+  }
+
+  // RULE 3: User's account was credited -> INCOME
+  const hasUserCredited =
+    lower.includes('is credited') ||
+    lower.includes('has been credited') ||
+    lower.includes('was credited') ||
+    lower.includes('account has been credited') ||
+    lower.includes('credited to your') ||
+    lower.includes('credited to a/c') ||
+    lower.includes('credited by') ||
+    lower.includes('credited with') ||
+    lower.includes('received in');
+
+  if (hasUserCredited) {
+    return 'income';
+  }
+
+  // RULE 4: General debit / spending keywords
+  if (
+    lower.includes('debited') ||
+    lower.includes('sent') ||
+    lower.includes('paid') ||
+    lower.includes('spent') ||
+    lower.includes('withdrawn') ||
+    lower.includes('purchase') ||
+    lower.includes('deducted') ||
+    lower.includes('transfer to')
+  ) {
+    return 'expense';
+  }
+
+  // RULE 5: General income / deposit keywords
+  if (lower.includes('credited') || lower.includes('received') || lower.includes('deposited')) {
+    return 'income';
+  }
+
+  // Default: expense
+  return 'expense';
+}
+
+
+// ─── Date extraction from SMS text ───────────────────────────────────────────
+// Tries to extract the actual transaction date embedded in the SMS body.
+// Supports DD-MM-YYYY, DD/MM/YYYY, DD-MM-YY, DD/MM/YY, 23-Aug-2026, 23 Aug 26, etc.
+function extractTransactionDate(message: string, smsTimestamp?: number): Date {
+  // Pattern 1: DD-MM-YYYY or DD/MM/YYYY or DD-MM-YY or DD/MM/YY (e.g. 23-08-2026, 23-08-26, 23/08/26)
+  const dmyMatch = message.match(/\b(\d{1,2})[\-\/](\d{1,2})[\-\/](\d{2,4})\b/);
+  if (dmyMatch) {
+    const day = parseInt(dmyMatch[1], 10);
+    const month = parseInt(dmyMatch[2], 10) - 1;
+    let year = parseInt(dmyMatch[3], 10);
+    if (year < 100) year += 2000;
+    if (month >= 0 && month <= 11 && day >= 1 && day <= 31 && year >= 2020 && year <= 2035) {
+      // Set to 12:00 PM local to prevent timezone date-shifts
+      const d = new Date(year, month, day, 12, 0, 0);
+      if (!isNaN(d.getTime())) return d;
     }
   }
+
+  // Pattern 2: DD-MMM-YYYY or DD-MMM-YY or DD MMM YYYY (e.g. 23-Aug-2026, 23-Aug-26, 23 Aug 26)
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const monthNameMatch = message.match(
+    /\b(\d{1,2})[\s\-\.](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-\.\,]*(\d{2,4})?\b/i
+  );
+  if (monthNameMatch) {
+    const day = parseInt(monthNameMatch[1], 10);
+    const month = MONTHS.indexOf(monthNameMatch[2].substring(0, 3).toLowerCase());
+    let year = monthNameMatch[3] ? parseInt(monthNameMatch[3], 10) : new Date().getFullYear();
+    if (year < 100) year += 2000;
+    if (month >= 0 && day >= 1 && day <= 31 && year >= 2020 && year <= 2035) {
+      const d = new Date(year, month, day, 12, 0, 0);
+      if (!isNaN(d.getTime())) return d;
+    }
+  }
+
+  // Pattern 3: YYYY-MM-DD
+  const isoMatch = message.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    const year = parseInt(isoMatch[1], 10);
+    const month = parseInt(isoMatch[2], 10) - 1;
+    const day = parseInt(isoMatch[3], 10);
+    if (year >= 2020 && month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      const d = new Date(year, month, day, 12, 0, 0);
+      if (!isNaN(d.getTime())) return d;
+    }
+  }
+
+  // Fallback: use SMS inbox timestamp if provided
+  if (smsTimestamp && smsTimestamp > 0) return new Date(smsTimestamp);
+
+  return new Date();
+}
+
+// ─── buildResult helper ───────────────────────────────────────────────────────
+function buildResult(
+  message: string,
+  lower: string,
+  amountPaisa: number,
+  smsTimestamp?: number
+): ParsedBankMessage {
+  const type = detectType(lower);
+
+  let merchantName = 'Bank Transaction';
+
+  // 1. Check for UPI VPA (e.g. linked to shivashivaya0305@okicici)
+  const vpaMatch = message.match(/(?:linked to|to|by|vpa|at|info-|towards)\s+([A-Za-z0-9._%-]+@[A-Za-z0-9._%-]+)/i);
+  if (vpaMatch && vpaMatch[1]) {
+    merchantName = vpaMatch[1].trim();
+  }
+  // 2. Check for Mandate entity (e.g. "towards Google Cloud for the UPI Mandate" -> "Google Cloud")
+  else if (lower.includes('towards') || lower.includes('paid to')) {
+    const towardsMatch = message.match(/(?:towards|paid to)\s+([A-Za-z0-9\s&]{2,30}?)(?:\s+(?:for|from|on|via|under)\b|\s*,|\s*\.|\s*$)/i);
+    if (towardsMatch && towardsMatch[1]) {
+      const candidate = towardsMatch[1].trim();
+      if (!['the', 'your', 'account', 'a/c', 'upi'].includes(candidate.toLowerCase())) {
+        merchantName = candidate;
+      }
+    }
+  }
+
+  // 3. Known Payment Apps
+  if (merchantName === 'Bank Transaction') {
+    if (lower.includes('google pay') || lower.includes('gpay')) {
+      merchantName = 'Google Pay Transfer';
+    } else if (lower.includes('phonepe')) {
+      merchantName = 'PhonePe Transfer';
+    } else if (lower.includes('paytm')) {
+      merchantName = 'Paytm Transfer';
+    } else {
+      const merchantMatch = message.match(/(?:to|at|towards)\s+([A-Za-z][A-Za-z0-9 ]{2,24})(?:\s|$|[.,])/i);
+      if (merchantMatch && merchantMatch[1]) {
+        const candidate = merchantMatch[1].trim();
+        const skip = ['ac', 'account', 'your', 'rs', 'inr', 'ref', 'on', 'using', 'via', 'the', 'vpa', 'upi'];
+        if (!skip.includes(candidate.toLowerCase())) merchantName = candidate;
+      }
+    }
+  }
+
+  // Clean trailing filler words from merchant name
+  merchantName = merchantName.replace(/\s+(for|from|on|via|to|the)\b.*$/i, '').trim();
 
   const last4Match = message.match(/(?:a\/c|account|acct|\*\*|x+)\s*(\d{4})\b/i);
   const accountLast4 = last4Match ? last4Match[1] : undefined;
 
-  return { amountPaisa, type, merchantName, accountLast4, rawMessage: message };
+  // Extract Bank Name (e.g. -TMB, - TMB, IOB, HDFC, SBI, etc.)
+  const bankMatch = message.match(/(?:-|\b)(TMB|IOB|HDFC|ICICI|SBI|AXIS|KOTAK|CANARA|PNB|BOB|YESB|IDFC|INDUSIND)\b/i);
+  const bankName = bankMatch ? bankMatch[1].toUpperCase() : undefined;
+
+  // Extract UPI Ref / RRN for backend deduplication (unique index on upi_ref)
+  // Handles: RRN 621324875025, UPI Ref No.127456284339, Ref No: 128359074937, etc.
+  const upiRefMatch = message.match(
+    /(?:upi\s*ref(?:erence)?\s*(?:no\.?|num(?:ber)?)?|ref(?:erence)?\s*no\.?|rrn\s*[:\-]?\s*|txn\s*(?:id|no\.?)|transaction\s*(?:id|no\.?))\s*[:\-]?\s*([A-Za-z0-9]{8,})/i
+  );
+  const upiRef = upiRefMatch ? upiRefMatch[1] : undefined;
+
+  // Extract transaction date from SMS text
+  const transactionDate = extractTransactionDate(message, smsTimestamp);
+
+  return { amountPaisa, type, merchantName, bankName, accountLast4, upiRef, transactionDate, rawMessage: message };
 }
 
 // ─── Parser ──────────────────────────────────────────────────────────────────
-export function parseBankMessage(message: string): ParsedBankMessage | null {
+// Extracts amount in RUPEES from SMS text, then converts to paisa (* 100).
+// Indian bank SMS always quote in rupees (e.g. Rs.160, INR 899, ₹1).
+export function parseBankMessage(message: string, smsTimestamp?: number): ParsedBankMessage | null {
   if (!message) return null;
   const lower = message.toLowerCase();
 
-  const isBankMsg =
-    lower.includes('debited') || lower.includes('credited') ||
-    lower.includes('sent') || lower.includes('paid') ||
-    lower.includes('received') || lower.includes('spent') ||
-    lower.includes('vpa') || lower.includes('upi') ||
-    lower.includes('google pay') || lower.includes('gpay') ||
-    lower.includes('phonepe') || lower.includes('paytm') ||
-    lower.includes('transfer') || lower.includes('txn') ||
-    lower.includes('transaction') || lower.includes('a/c') ||
-    lower.includes('acct') || lower.includes('neft') ||
-    lower.includes('imps') || lower.includes('rtgs') ||
-    lower.includes('withdrawn') || lower.includes('deposited');
-
-  if (!isBankMsg) return null;
-
-  // Rupee sign U+20B9
-  const rupeeMatch = message.match(/\u20b9\s*([\d,]+(?:\.\d{1,2})?)/);
-  if (rupeeMatch) {
-    const val = parseFloat(rupeeMatch[1].replace(/,/g, ''));
-    if (!isNaN(val) && val > 0) return buildResult(message, lower, Math.round(val * 100));
+  // 1. MANDATE VALIDATION RULE:
+  // If a message has "mandate", it is ONLY a valid transaction if it was EXECUTED and contains "debited" or "credited".
+  // If it contains "created", "register", "set for", "frequency", "aspresented", or lacks debited/credited -> REJECT AS TRASH / PROMOTION.
+  if (lower.includes('mandate')) {
+    if (
+      lower.includes('created') ||
+      lower.includes('register') ||
+      lower.includes('set for') ||
+      lower.includes('will be debited') ||
+      lower.includes('frequency') ||
+      lower.includes('aspresented') ||
+      (!lower.includes('debited') && !lower.includes('credited'))
+    ) {
+      return null;
+    }
   }
 
-  // Common Indian bank amount patterns
-  const amountRegexes = [
-    /(?:rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /(?:debited|credited|paid|sent|received|spent|transferred|transfer|txn|transaction|amount|of|for|by|with)\s+(?:by\s+|of\s+|for\s+)?(?:rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|\/-)/i,
-  ];
+  // 2. STRICT DEBIT / CREDIT REQUIREMENT:
+  // Every valid transaction MUST explicitly contain debit/debited or credit/credited/deposited.
+  const hasDebit =
+    lower.includes('debited') ||
+    lower.includes('debit') ||
+    lower.includes('dr.') ||
+    lower.includes('is debited') ||
+    lower.includes('has been debited');
 
-  for (const regex of amountRegexes) {
-    const match = message.match(regex);
-    if (match) {
-      const val = parseFloat(match[1].replace(/,/g, ''));
-      if (!isNaN(val) && val > 0) return buildResult(message, lower, Math.round(val * 100));
-    }
+  const hasCredit =
+    lower.includes('credited') ||
+    lower.includes('credit') ||
+    lower.includes('cr.') ||
+    lower.includes('is credited') ||
+    lower.includes('has been credited') ||
+    lower.includes('deposited');
+
+  // If the message has neither debit nor credit, it is NOT a transaction (reject promo, OTP, limits, requests)
+  if (!hasDebit && !hasCredit) {
+    return null;
+  }
+
+  // 3. REJECT non-transaction notices & future alerts
+  const isIgnored =
+    lower.includes('mandate is successfully created') ||
+    lower.includes('mandate created') ||
+    lower.includes('mandate registered') ||
+    lower.includes('mandate registration') ||
+    lower.includes('upcoming mandate set for') ||
+    lower.includes('mandate set for') ||
+    lower.includes('mandate request') ||
+    lower.includes('will be debited') ||      // Future reminder, not executed yet
+    lower.includes('cooling period limit') ||
+    lower.includes('limit of rs') ||
+    lower.includes('daily limit') ||
+    lower.includes('otp') ||
+    lower.includes('verification code') ||
+    lower.includes('pin is used for authorization') ||
+    lower.includes('maintenance activity') ||
+    lower.includes('technical upgrade') ||
+    lower.includes('electoral roll') ||
+    lower.includes('ecinet') ||
+    lower.includes('exclusive offer') ||
+    lower.includes('recharge now') ||
+    lower.includes('initiated the request of adding') ||
+    lower.includes('request for adding');
+
+  if (isIgnored) return null;
+
+  // Helper: validate parsed rupee amount (must be > 0 and < 10 crore)
+  const isValidAmount = (v: number) => !isNaN(v) && v > 0 && v < 10_00_00_000;
+
+  // 1. Action-bound amount (MOST ACCURATE — avoids capturing available balance):
+  // "debited with Rs.160.00", "debited with Rs.2.00", "Credited by Rs.15000", "paid Rs.500"
+  const actionMatch = message.match(
+    /(?:debited|credited|paid|sent|received|spent|withdrawn|deducted)(?:\s+(?:by|for|with|of|to))?\s*(?:rs\.?\s*|inr\s*|\u20b9\s*)?([\d,]+(?:\.\d{1,2})?)(?!\d)/i
+  );
+  if (actionMatch) {
+    const val = parseFloat(actionMatch[1].replace(/,/g, ''));
+    if (isValidAmount(val)) return buildResult(message, lower, Math.round(val * 100), smsTimestamp);
+  }
+
+  // 2. Rupee sign ₹: "₹160", "₹ 1.00", "₹ 899"
+  const rupeeSignMatch = message.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
+  if (rupeeSignMatch) {
+    const val = parseFloat(rupeeSignMatch[1].replace(/,/g, ''));
+    if (isValidAmount(val)) return buildResult(message, lower, Math.round(val * 100), smsTimestamp);
+  }
+
+  // 3. "Rs.160", "Rs 160", "Rs160", "Rs.160.00", "INR 160" (exclude if preceded by balance/bal/avbl)
+  const rsMatch = message.match(/(?<!(?:bal|balance|avbl|available)\s*(?:is\s*)?)(?:rs\.?\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)(?!\d)/i);
+  if (rsMatch) {
+    const val = parseFloat(rsMatch[1].replace(/,/g, ''));
+    if (isValidAmount(val)) return buildResult(message, lower, Math.round(val * 100), smsTimestamp);
+  }
+
+  // 4. Trailing: "160/-", "160 rs", "160 inr"
+  const trailingMatch = message.match(/([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|\/-)(?!\d)/i);
+  if (trailingMatch) {
+    const val = parseFloat(trailingMatch[1].replace(/,/g, ''));
+    if (isValidAmount(val)) return buildResult(message, lower, Math.round(val * 100), smsTimestamp);
   }
 
   console.log('[Bank SMS Parser] Could not extract amount from:', message.substring(0, 80));
   return null;
 }
 
+// ─── Clear dedup cache (call this when user wants a fresh sync) ──────────────────
+export async function clearSmsProcessedCache(): Promise<void> {
+  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  await AsyncStorage.removeItem('pfm_processed_sms_ids');
+  console.log('[Bank SMS] Dedup cache cleared.');
+}
+
+// ─── Shared context for a sync session (avoids repeated API calls) ──────────
+interface SmsUploadContext {
+  accounts: any[];
+  categories: any[];
+  headers: Record<string, string>;
+}
+
 // ─── Upload parsed transaction to backend ────────────────────────────────────
-export async function processAndUploadBankMessage(
+// Accepts an optional pre-fetched SmsUploadContext to avoid per-SMS API calls.
+async function uploadParsedMessage(
   messageText: string,
-  token?: string
+  ctx: SmsUploadContext,
+  smsTimestamp?: number
 ): Promise<boolean> {
+  let parsed: ReturnType<typeof parseBankMessage> = null;
   try {
-    const parsed = parseBankMessage(messageText);
+    parsed = parseBankMessage(messageText, smsTimestamp);
     if (!parsed) return false;
+    const p = parsed; // narrowed non-null reference for use below
 
-    // API interceptor already attaches the token from AsyncStorage,
-    // but we also pass it explicitly as a fallback header.
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    let accounts: any[] = [];
-    let categories: any[] = [];
-
-    try {
-      const [accRes, catRes] = await Promise.all([
-        api.get('/accounts', { headers }),
-        api.get('/categories', { headers }),
-      ]);
-      accounts = accRes.data?.data || accRes.data || [];
-      categories = catRes.data?.data || catRes.data || [];
-      if (!Array.isArray(accounts)) accounts = [];
-      if (!Array.isArray(categories)) categories = [];
-      console.log(`[Bank SMS] Accounts: ${accounts.length}, Categories: ${categories.length}`);
-    } catch (fetchErr: any) {
-      console.error('[Bank SMS] Failed to fetch accounts/categories:',
-        fetchErr?.response?.status,
-        fetchErr?.response?.data || fetchErr?.message
-      );
-      return false;
-    }
-
-    // If user has no account yet, create a default Primary Bank Account
-    if (accounts.length === 0) {
-      try {
-        const createAccRes = await api.post(
-          '/accounts',
-          { name: 'Primary Bank Account', type: 'bank', balance: 0, currency: 'INR' },
-          { headers }
-        );
-        const createdAcc = createAccRes.data?.data || createAccRes.data;
-        if (createdAcc?.id) {
-          accounts = [createdAcc];
-          console.log('[Bank SMS] Created fallback account:', createdAcc.id);
-        }
-      } catch (accErr: any) {
-        console.error('[Bank SMS] Could not create fallback account:',
-          accErr?.response?.status,
-          accErr?.response?.data || accErr?.message
-        );
-      }
-    }
+    const { accounts, categories, headers } = ctx;
 
     if (accounts.length === 0) {
       console.warn('[Bank SMS] No account available — cannot create transaction.');
@@ -168,11 +361,13 @@ export async function processAndUploadBankMessage(
     }
 
     const targetAccount = accounts.find(
-      (a: any) => parsed.accountLast4 && a.last4 === parsed.accountLast4
+      (a: any) =>
+        (p.accountLast4 && a.last4 === p.accountLast4) ||
+        (p.bankName && a.bank_name && a.bank_name.toUpperCase().includes(p.bankName))
     ) || accounts[0];
 
     let targetCategory: any = null;
-    if (parsed.type === 'income') {
+    if (p.type === 'income') {
       targetCategory = categories.find((c: any) =>
         c.name.toLowerCase().includes('salary') || c.name.toLowerCase().includes('income')
       );
@@ -185,35 +380,75 @@ export async function processAndUploadBankMessage(
     }
     if (!targetCategory && categories.length > 0) targetCategory = categories[0];
 
+    if (!targetCategory) {
+      console.warn('[Bank SMS] No category available — please add a category first.');
+      return false;
+    }
+
     const note = `Auto-parsed: "${messageText.substring(0, 80)}${messageText.length > 80 ? '...' : ''}"`;
-    const txPayload = {
+    const txDate = p.transactionDate ?? new Date();
+    const txPayload: any = {
       account_id: targetAccount.id,
-      category_id: targetCategory?.id ?? null,
-      amount: parsed.amountPaisa,
-      type: parsed.type,
-      merchant_name: parsed.merchantName,
-      transaction_date: new Date().toISOString(),
+      category_id: targetCategory.id,
+      amount: p.amountPaisa,
+      type: p.type,
+      merchant_name: p.merchantName,
+      transaction_date: txDate.toISOString(),
+      source: 'upi_sms',
       note,
     };
-    console.log('[Bank SMS] Posting transaction:', JSON.stringify(txPayload));
+    if (p.upiRef) txPayload.upi_ref = p.upiRef;
+    console.log('[Bank SMS] Posting:', p.merchantName, '₹' + (p.amountPaisa / 100), p.type);
 
     const txRes = await api.post('/transactions', txPayload, { headers });
-    console.log('[Bank SMS] ✅ Uploaded transaction:', parsed.merchantName, '₹' + (parsed.amountPaisa / 100), 'status:', txRes.status);
+    console.log('[Bank SMS] ✅ Uploaded:', p.merchantName, '₹' + (p.amountPaisa / 100), 'status:', txRes.status);
     return true;
   } catch (err: any) {
-    console.error('[Bank SMS] Upload error:',
-      err?.response?.status,
-      JSON.stringify(err?.response?.data) || err?.message
-    );
+    const status = err?.response?.status;
+    const data = err?.response?.data;
+    // 409 Conflict = duplicate upi_ref already in DB → treat as "already exists", skip silently
+    if (status === 409) {
+      console.log('[Bank SMS] Already exists (duplicate upi_ref), skipping:', parsed?.merchantName);
+      return true; // Return true so dedup key is recorded and not retried
+    }
+    console.error('[Bank SMS] Upload error:', status, JSON.stringify(data) || err?.message);
+    return false;
+  }
+}
+
+// ─── Backwards-compatible wrapper (used by real-time user consent listener) ──
+export async function processAndUploadBankMessage(
+  messageText: string,
+  token?: string,
+  smsTimestamp?: number
+): Promise<boolean> {
+  try {
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    let accounts: any[] = [];
+    let categories: any[] = [];
+    try {
+      const [accRes, catRes] = await Promise.all([
+        api.get('/accounts', { headers }),
+        api.get('/categories', { headers }),
+      ]);
+      accounts = Array.isArray(accRes.data?.data) ? accRes.data.data :
+                 Array.isArray(accRes.data) ? accRes.data : [];
+      categories = Array.isArray(catRes.data?.data) ? catRes.data.data :
+                   Array.isArray(catRes.data) ? catRes.data : [];
+    } catch (e: any) {
+      console.error('[Bank SMS] Failed to fetch context:', e?.response?.status, e?.message);
+      return false;
+    }
+    return uploadParsedMessage(messageText, { accounts, categories, headers }, smsTimestamp);
+  } catch (err: any) {
+    console.error('[Bank SMS] processAndUploadBankMessage error:', err?.message);
     return false;
   }
 }
 
 // ─── Source 0: Native readInbox via ContentResolver (primary fetch path) ─────
-// Reads SMS inbox directly using Android ContentResolver via SmsStorageModule.
-// Does NOT need react-native-get-sms-android — works in any EAS build.
 async function readNativeInbox(
-  token?: string,
+  ctx: SmsUploadContext,
   processedIds: string[] = []
 ): Promise<{ found: number; uploaded: number; newProcessedIds: string[] }> {
   if (!SmsStorageModule?.readInbox) {
@@ -231,28 +466,39 @@ async function readNativeInbox(
 
     let found = 0;
     let uploaded = 0;
-    // Only messages that successfully upload are marked processed.
-    // Failed uploads will be retried on next fetch.
     const newProcessedIds = [...processedIds];
 
     for (const msg of messages) {
-      const msgId = String(msg.id || msg.date);
-      if (processedIds.includes(msgId)) continue;
-
       const body = msg.body || '';
-      if (!body) { newProcessedIds.push(msgId); continue; } // empty — skip permanently
+      if (!body) continue;
 
-      const parsed = parseBankMessage(body);
-      if (!parsed) { newProcessedIds.push(msgId); continue; } // not a bank SMS — skip permanently
+      // Parse first to get amount/type/date for a content-based dedup key
+      const parsed = parseBankMessage(body, msg.date);
+      if (!parsed) continue; // not a bank SMS — skip
 
-      found++;
-      console.log('[Bank SMS] Found bank SMS via ContentResolver:', body.substring(0, 60));
-      const ok = await processAndUploadBankMessage(body, token);
+      found++; // Valid bank SMS found in inbox
+
+      // Content-based dedup key: amount + transaction date + type (prevents double-import)
+      const dateKey = parsed.transactionDate
+        ? parsed.transactionDate.toISOString().substring(0, 10)
+        : String(msg.date || msg.id);
+      const dedupKey = `${parsed.amountPaisa}_${dateKey}_${parsed.type}`;
+      const refKey = parsed.upiRef ? `ref_${parsed.upiRef}` : null;
+
+      if (newProcessedIds.includes(dedupKey) || (refKey && newProcessedIds.includes(refKey))) {
+        console.log('[Bank SMS] Skipping duplicate:', dedupKey);
+        continue;
+      }
+
+      console.log('[Bank SMS] Found new bank SMS:', body.substring(0, 60));
+      const ok = await uploadParsedMessage(body, ctx, msg.date);
       if (ok) {
         uploaded++;
-        newProcessedIds.push(msgId); // only mark processed when upload succeeds
+        newProcessedIds.push(dedupKey);
+        if (refKey) newProcessedIds.push(refKey);
       }
-      // If upload failed, msgId is NOT pushed → will retry on next fetch tap
+      // 200ms gap between POSTs to avoid throttling
+      await new Promise(r => setTimeout(r, 200));
     }
 
     console.log(`[Bank SMS] ContentResolver scan: ${found} bank SMS found, ${uploaded} uploaded.`);
@@ -264,28 +510,50 @@ async function readNativeInbox(
 }
 
 // ─── Source 1: SmsStorageModule pending queue (filled by BroadcastReceiver) ───
-async function processPendingNativeSms(token?: string): Promise<number> {
-  if (!SmsStorageModule?.getPendingSms) return 0;
+async function processPendingNativeSms(
+  ctx: SmsUploadContext,
+  processedIds: string[] = []
+): Promise<{ uploaded: number; newProcessedIds: string[] }> {
+  if (!SmsStorageModule?.getPendingSms) return { uploaded: 0, newProcessedIds: processedIds };
   try {
     const jsonStr: string = await SmsStorageModule.getPendingSms();
     const messages: Array<{ body: string; sender: string; timestamp: number }> = JSON.parse(jsonStr);
 
-    if (!messages || messages.length === 0) return 0;
+    if (!messages || messages.length === 0) return { uploaded: 0, newProcessedIds: processedIds };
     console.log(`[Bank SMS] Processing ${messages.length} pending native SMS...`);
 
     let uploaded = 0;
+    const newProcessedIds = [...processedIds];
+
     for (const msg of messages) {
       if (!msg.body) continue;
-      const ok = await processAndUploadBankMessage(msg.body, token);
-      if (ok) uploaded++;
+      const parsed = parseBankMessage(msg.body, msg.timestamp);
+      if (!parsed) continue;
+
+      const dateKey = parsed.transactionDate
+        ? parsed.transactionDate.toISOString().substring(0, 10)
+        : String(msg.timestamp);
+      const dedupKey = `${parsed.amountPaisa}_${dateKey}_${parsed.type}`;
+
+      if (newProcessedIds.includes(dedupKey)) {
+        console.log('[Bank SMS] Skipping duplicate pending SMS:', dedupKey);
+        continue;
+      }
+
+      const ok = await uploadParsedMessage(msg.body, ctx, msg.timestamp);
+      if (ok) {
+        uploaded++;
+        newProcessedIds.push(dedupKey);
+      }
+      await new Promise(r => setTimeout(r, 200));
     }
 
     await SmsStorageModule.clearPendingSms();
     if (uploaded > 0) console.log(`[Bank SMS] Uploaded ${uploaded} transactions from native queue.`);
-    return uploaded;
+    return { uploaded, newProcessedIds };
   } catch (err) {
     console.error('[Bank SMS] Error draining native SMS queue:', err);
-    return 0;
+    return { uploaded: 0, newProcessedIds: processedIds };
   }
 }
 
@@ -301,21 +569,110 @@ export async function syncSmsInbox(
 
   isScanRunning = true;
   const effectiveToken = token || _currentToken;
+  const headers: Record<string, string> = effectiveToken
+    ? { Authorization: `Bearer ${effectiveToken}` }
+    : {};
 
   try {
-    const processedStr = await AsyncStorage.getItem(PROCESSED_MSG_IDS_KEY);
-    const processedIds: string[] = processedStr ? JSON.parse(processedStr) : [];
+    // ── Fetch accounts & categories ONCE for the entire sync session ────────────
+    let accounts: any[] = [];
+    let categories: any[] = [];
+
+    // Helper: fetch with one 429 retry (waits 5s before retrying)
+    const fetchWithRetry = async (url: string) => {
+      try {
+        return await api.get(url, { headers });
+      } catch (e: any) {
+        if (e?.response?.status === 429) {
+          console.log(`[Bank SMS] 429 on ${url}, retrying in 5s...`);
+          await new Promise(r => setTimeout(r, 5000));
+          return await api.get(url, { headers });
+        }
+        throw e;
+      }
+    };
+
+    try {
+      const [accRes, catRes] = await Promise.all([
+        fetchWithRetry('/accounts'),
+        fetchWithRetry('/categories'),
+      ]);
+      accounts = Array.isArray(accRes.data?.data) ? accRes.data.data
+               : Array.isArray(accRes.data) ? accRes.data : [];
+      categories = Array.isArray(catRes.data?.data) ? catRes.data.data
+                 : Array.isArray(catRes.data) ? catRes.data : [];
+      console.log(`[Bank SMS] Session context: ${accounts.length} accounts, ${categories.length} categories`);
+    } catch (fetchErr: any) {
+      console.error('[Bank SMS] Could not fetch accounts/categories:',
+        fetchErr?.response?.status, fetchErr?.message);
+      isScanRunning = false;
+      return { found: 0, uploaded: 0 };
+    }
+
+
+    // Create fallback account if user has none yet
+    if (accounts.length === 0) {
+      try {
+        const createRes = await api.post('/accounts', {
+          account_name: 'Primary Bank Account',
+          account_type: 'savings',
+          balance: 0,
+        }, { headers });
+        const created = createRes.data?.data || createRes.data;
+        if (created?.id) {
+          accounts = [created];
+          console.log('[Bank SMS] Created fallback account:', created.id);
+        }
+      } catch (e: any) {
+        console.error('[Bank SMS] Could not create fallback account:', e?.response?.status, e?.message);
+      }
+    }
+
+    if (accounts.length === 0) {
+      console.warn('[Bank SMS] No account available — aborting sync.');
+      isScanRunning = false;
+      return { found: 0, uploaded: 0 };
+    }
+
+    const ctx: SmsUploadContext = { accounts, categories, headers };
+
+    // ── Build active dedup set directly from existing database transactions ─────
+    // This guarantees that if the user deletes all transactions from DB, sync will
+    // immediately re-parse and import all inbox SMS without being blocked by stale cache.
+    let existingTxs: any[] = [];
+    try {
+      const txRes = await fetchWithRetry('/transactions?limit=500');
+      const txData = txRes.data?.data || txRes.data;
+      existingTxs = txData?.items || (Array.isArray(txData) ? txData : []);
+    } catch (e: any) {
+      console.warn('[Bank SMS] Could not fetch existing transactions for dedup:', e?.message);
+    }
+
+    const processedIds: string[] = [];
+    for (const tx of existingTxs) {
+      if (tx.upi_ref) {
+        processedIds.push(`ref_${tx.upi_ref}`);
+      }
+      if (tx.transaction_date && tx.amount !== undefined) {
+        // tx.amount returned from API is in Rupees (e.g. 75 or 75.00), convert to paisa for key
+        const paisa = Math.round(Number(tx.amount) * 100);
+        const dateKey = String(tx.transaction_date).substring(0, 10);
+        processedIds.push(`${paisa}_${dateKey}_${tx.type}`);
+      }
+    }
+    console.log(`[Bank SMS] Active DB dedup set built: ${processedIds.length} keys from ${existingTxs.length} existing transactions.`);
 
     // ── Source 0: Native ContentResolver inbox read (primary — works in EAS APK) ──
-    const nativeResult = await readNativeInbox(effectiveToken, processedIds);
+    const nativeResult = await readNativeInbox(ctx, processedIds);
 
     let totalFound = nativeResult.found;
     let totalUploaded = nativeResult.uploaded;
     let mergedProcessedIds = nativeResult.newProcessedIds;
 
     // ── Source 1: Drain pending queue from BroadcastReceiver (background SMS) ──
-    const pendingUploaded = await processPendingNativeSms(effectiveToken);
-    totalUploaded += pendingUploaded;
+    const pendingResult = await processPendingNativeSms(ctx, mergedProcessedIds);
+    totalUploaded += pendingResult.uploaded;
+    mergedProcessedIds = pendingResult.newProcessedIds;
 
     // ── Source 2: react-native-get-sms-android (secondary fallback) ─────────
     if (totalFound === 0) {
@@ -342,16 +699,24 @@ export async function syncSmsInbox(
                   const messages: any[] = JSON.parse(smsList);
                   console.log(`[Bank SMS] Fallback scan: ${count} messages`);
                   for (const msg of messages) {
-                    const msgId = String(msg._id || msg.id || msg.date);
-                    if (mergedProcessedIds.includes(msgId)) continue;
                     const body: string = msg.body || '';
-                    if (!body) { mergedProcessedIds.push(msgId); continue; }
-                    const parsed = parseBankMessage(body);
-                    if (!parsed) { mergedProcessedIds.push(msgId); continue; }
+                    if (!body) continue;
+                    const parsed = parseBankMessage(body, msg.date);
+                    if (!parsed) continue;
+
+                    const dateKey = parsed.transactionDate
+                      ? parsed.transactionDate.toISOString().substring(0, 10)
+                      : String(msg.date || msg._id);
+                    const dedupKey = `${parsed.amountPaisa}_${dateKey}_${parsed.type}`;
+                    if (mergedProcessedIds.includes(dedupKey)) continue;
+
                     totalFound++;
-                    const ok = await processAndUploadBankMessage(body, effectiveToken);
-                    if (ok) totalUploaded++;
-                    mergedProcessedIds.push(msgId);
+                    const ok = await uploadParsedMessage(body, ctx, msg.date);
+                    if (ok) {
+                      totalUploaded++;
+                      mergedProcessedIds.push(dedupKey);
+                    }
+                    await new Promise(r => setTimeout(r, 200));
                   }
                 } catch (_) {}
                 resolve2();
@@ -413,34 +778,55 @@ export function resetSmsListenerFlag(): void {
   isListening = false;
 }
 
+
+// Track last sync time to enforce a cooldown between syncs
+let _lastSyncTime = 0;
+const SYNC_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes minimum between syncs
+
 export async function startAutomaticSmsListener(token?: string): Promise<void> {
   if (Platform.OS !== 'android') return;
   _currentToken = token;
 
-  // Drain any SMS collected by the native BroadcastReceiver while app was closed
-  syncSmsInbox(token);
-
-  // Re-register User Consent for real-time incoming SMS
+  // Re-register User Consent for real-time incoming SMS (this is lightweight, no API calls)
   registerSmsUserConsent(token);
 
-  // AppState: drain queue + re-open User Consent window every time app foregrounds
+  // AppState: only sync when foregrounding AND enough time has passed since last sync
   if (appStateSubscription) { appStateSubscription.remove(); appStateSubscription = null; }
   appStateSubscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
     if (nextState === 'active') {
-      syncSmsInbox(_currentToken);
+      const now = Date.now();
+      if (now - _lastSyncTime > SYNC_COOLDOWN_MS) {
+        // Delay by 3s so the UI can finish rendering first
+        setTimeout(() => {
+          _lastSyncTime = Date.now();
+          syncSmsInbox(_currentToken);
+        }, 3000);
+      }
       registerSmsUserConsent(_currentToken);
     }
   });
 
-  // 30 s interval while app is actively open (catches fast senders)
+  // Poll every 10 minutes (not 30s — that was causing a 429 storm)
   if (inboxPollInterval) { clearInterval(inboxPollInterval); inboxPollInterval = null; }
   inboxPollInterval = setInterval(() => {
+    const now = Date.now();
+    if (now - _lastSyncTime > SYNC_COOLDOWN_MS) {
+      _lastSyncTime = Date.now();
+      syncSmsInbox(_currentToken);
+    }
+  }, 10 * 60 * 1000);
+
+  // Delay the initial startup sync by 8 seconds so the UI loads first
+  // (TransactionViewModel, BalanceCard, etc. all hit /transactions /accounts /categories on mount)
+  setTimeout(() => {
+    _lastSyncTime = Date.now();
     syncSmsInbox(_currentToken);
-  }, 30_000);
+  }, 8000);
 
   isListening = true;
-  console.log('[Bank SMS] Listener active: NativeReceiver + UserConsent + AppState + 30s interval.');
+  console.log('[Bank SMS] Listener active: NativeReceiver + UserConsent + AppState + 10min interval. Initial sync in 8s.');
 }
+
 
 export function stopAutomaticSmsListener(): void {
   if (inboxPollInterval) { clearInterval(inboxPollInterval); inboxPollInterval = null; }

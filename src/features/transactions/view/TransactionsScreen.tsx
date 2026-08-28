@@ -2,7 +2,7 @@ import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constant
 import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
 import { requestSmsPermission } from '@/utils/sms-auth';
-import { syncSmsInbox } from '@/utils/bank-sms-parser';
+import { syncSmsInbox, clearSmsProcessedCache } from '@/utils/bank-sms-parser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BarChart3, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react-native';
@@ -25,6 +25,7 @@ import { BalanceCard } from './components/BalanceCard';
 import { FilterModal } from './components/FilterModal';
 import { MonthPickerDropdown } from './components/MonthPickerDropdown';
 import { TransactionGroup } from './components/TransactionGroup';
+import { transactionRepository } from '../model/transaction.repository';
 
 export default function TransactionsScreen() {
   const vm = useTransactionViewModel();
@@ -60,17 +61,14 @@ export default function TransactionsScreen() {
               '✅ Transactions Synced',
               `Successfully imported ${result.uploaded} new transaction${result.uploaded > 1 ? 's' : ''} from your bank SMS!`
             );
-          } else if (result.found > 0 && result.uploaded === 0) {
-            // SMS were found & parsed but failed to upload — likely API/network issue
-            Alert.alert(
-              '⚠️ Sync Failed',
-              `Found ${result.found} bank SMS but could not save to server. Check your internet connection and try again.`
-            );
           } else if (result.found === 0) {
             Alert.alert(
               'No Transactions Found',
-              'No new bank or UPI transaction messages were found in the last 30 days of your SMS inbox.'
+              'No bank or UPI transaction messages were found in the last 30 days of your SMS inbox.'
             );
+          } else {
+            // found > 0 but uploaded = 0 → all already existed (up to date)
+            Alert.alert('✅ Up to Date', 'All your bank transactions are already synced.');
           }
         }
       } else {
@@ -89,16 +87,47 @@ export default function TransactionsScreen() {
     }
   };
 
+  // Long-press: clear all old SMS transactions and do a fresh re-sync
+  const handleClearAndResync = () => {
+    Alert.alert(
+      '🗑️ Clear SMS Transactions?',
+      'This will DELETE all bank-SMS-imported transactions (amounts may be wrong from old data) and re-import them with correct amounts.\n\nManually added transactions will NOT be affected.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear & Re-sync',
+          style: 'destructive',
+          onPress: async () => {
+            setIsFetchingSms(true);
+            try {
+              const deleted = await transactionRepository.bulkDeleteSmsTransactions();
+              console.log(`[ClearResync] Deleted ${deleted} old SMS transactions`);
+              await clearSmsProcessedCache();
+              const result = await syncSmsInbox(token ?? undefined);
+              await vm.fetchData();
+              Alert.alert(
+                '✅ Done!',
+                `Cleared ${deleted} old transaction${deleted !== 1 ? 's' : ''} and imported ${result.uploaded} fresh transaction${result.uploaded !== 1 ? 's' : ''} with correct amounts.`
+              );
+            } catch (err) {
+              console.error('[ClearResync] Error:', err);
+              Alert.alert('Error', 'Something went wrong. Please try again.');
+            } finally {
+              setIsFetchingSms(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   useFocusEffect(
     useCallback(() => {
       vm.fetchData();
     }, [vm.fetchData])
   );
 
-  useEffect(() => {
-    vm.fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vm.isAuthenticated]);
+
 
   useEffect(() => {
     const checkSmsPermission = async () => {
@@ -163,6 +192,8 @@ export default function TransactionsScreen() {
           <TouchableOpacity
             style={styles.navIconBtn}
             onPress={() => handleFetchTransactionsFromSms(true)}
+            onLongPress={handleClearAndResync}
+            delayLongPress={600}
             disabled={isFetchingSms}
             activeOpacity={0.7}
           >

@@ -20,12 +20,13 @@ interface BalanceCardProps {
   formatCurrency: (paisa: number, maxFractionDigits?: number) => string;
 }
 
-/** Strip ₹ and format paisa → "30,000.00" using Indian locale */
-function fmtAmount(paisa: number, decimals = 2): string {
+/** Strip ₹ and format amount → "30,000.00" using Indian locale */
+function fmtAmount(amount: number, decimals = 2): string {
+  const val = Number(amount || 0);
   return new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
-  }).format(paisa);
+  }).format(val);
 }
 
 export function BalanceCard({

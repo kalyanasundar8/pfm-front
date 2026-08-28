@@ -166,7 +166,7 @@ export function useBudgetViewModel(): BudgetViewModel {
     (budget: Budget) => {
       setEditingBudgetId(budget.id);
       setSelectedCategoryId(budget.category_id);
-      setLimitAmount(String((budget.limit_amount || 0) / 100));
+      setLimitAmount(String(budget.limit_amount || 0));
       setModalVisible(true);
     },
     [setModalVisible],

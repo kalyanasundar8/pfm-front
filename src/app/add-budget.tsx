@@ -72,7 +72,7 @@ export default function AddBudgetPage() {
         const budget = budgets.find(b => b.id === edit);
         if (budget) {
           setSelectedCategoryId(budget.category_id);
-          setLimitAmount(String((budget.limit_amount || 0) / 100));
+          setLimitAmount(String(budget.limit_amount || 0));
           setLockCategory(true);
         }
       } else {
