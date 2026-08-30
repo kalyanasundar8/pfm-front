@@ -45,7 +45,7 @@ export interface BudgetViewModel {
   submitting: boolean;
   editingBudgetId: string | null;
   openEditBudget: (budget: Budget) => void;
-  fetchBudgetsData: () => Promise<void>;
+  fetchBudgetsData: (silent?: boolean) => Promise<void>;
   handleSetBudget: () => Promise<void>;
   isAuthenticated: boolean;
 }
@@ -77,12 +77,14 @@ export function useBudgetViewModel(): BudgetViewModel {
 
   const periodLabel = `${MONTH_NAMES[selectedPeriod.month]} ${selectedPeriod.year}`;
 
-  const fetchBudgetsData = useCallback(async () => {
+  const fetchBudgetsData = useCallback(async (silent = false) => {
     if (!isAuthenticated) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [bList, cList, tList, iconMap] = await Promise.all([
         budgetRepository.fetchBudgets(monthParam),

@@ -7,7 +7,7 @@ const getBaseUrl = () => {
   // return "https://navajowhite-woodcock-206643.hostingersite.com/v1";
 
   // Option 2: Cloudflare Tunnel for Local Testing (uncomment when testing local pfm-server)
-  return "https://buried-intensive-weblog-down.trycloudflare.com/v1";
+  return "https://origin-opens-preparing-bugs.trycloudflare.com/v1";
 };
 
 export const API_BASE_URL = getBaseUrl();

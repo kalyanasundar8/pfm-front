@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccountViewModel } from '../viewmodel/useAccountViewModel';
 import { AccountCard } from './components/AccountCard';
+import { AccountsSkeleton } from './components/AccountsSkeleton';
 
 export default function AccountsScreen() {
   const vm = useAccountViewModel();
@@ -20,7 +20,7 @@ export default function AccountsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      vm.fetchAccounts();
+      vm.fetchAccounts(true);
     }, [vm.fetchAccounts])
   );
 
@@ -31,9 +31,14 @@ export default function AccountsScreen() {
 
   if (vm.loading) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <View style={styles.navbar}>
+          <View style={styles.navLeft}>
+            <Text style={styles.navbarTitle}>My Net Worth</Text>
+          </View>
+        </View>
+        <AccountsSkeleton />
+      </SafeAreaView>
     );
   }
 

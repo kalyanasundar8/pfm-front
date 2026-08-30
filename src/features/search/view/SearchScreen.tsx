@@ -1,4 +1,5 @@
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useAccountViewModel } from '@/features/accounts/viewmodel/useAccountViewModel';
 import { useBudgetViewModel } from '@/features/budgets/viewmodel/useBudgetViewModel';
 import { useTransactionViewModel } from '@/features/transactions/viewmodel/useTransactionViewModel';
@@ -90,8 +91,17 @@ export default function SearchScreen() {
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.content}>
                 {vmTx.loading || vmAcc.loading || vmBudget.loading ? (
-                    <View style={styles.loaderContainer}>
-                        <ActivityIndicator size="large" color="#1A73E8" />
+                    <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+                        {[1, 2, 3, 4].map(key => (
+                            <View key={key} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
+                                <Skeleton width={36} height={36} borderRadius={8} style={{ marginRight: 12 }} />
+                                <View style={{ flex: 1 }}>
+                                    <Skeleton width="60%" height={16} borderRadius={4} style={{ marginBottom: 6 }} />
+                                    <Skeleton width="40%" height={12} borderRadius={3} />
+                                </View>
+                                <Skeleton width={60} height={16} borderRadius={4} />
+                            </View>
+                        ))}
                     </View>
                 ) : !hasResults && searchQuery.trim() ? (
                     <View style={styles.emptyContainer}>

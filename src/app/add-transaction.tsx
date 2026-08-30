@@ -6,6 +6,7 @@ import { CategoryIcon } from '@/features/transactions/view/components/CategoryIc
 import { CategoryDropdown } from '@/features/transactions/view/components/CategoryDropdown';
 import { AccountDropdown } from '@/features/accounts/view/components/AccountDropdown';
 import { DateTimePickerModal } from '@/features/transactions/view/components/DateTimePickerModal';
+import { AddTransactionSkeleton } from '@/features/transactions/view/components/AddTransactionSkeleton';
 import type { Account, Category, TransactionType } from '@/features/transactions/model/transaction.model';
 import { transactionRepository } from '@/features/transactions/model/transaction.repository';
 import { accountRepository } from '@/features/accounts/model/account.repository';
@@ -55,7 +56,8 @@ export default function AddTransactionPage() {
   // ── Data ─────────────────────────────────────────────────────────────────
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Only Edit mode ever shows a loading placeholder while fetching by ID; Add mode is 100% instant!
+  const [editLoading, setEditLoading] = useState(isEdit);
 
   // ── Form State ────────────────────────────────────────────────────────────
   const [txType, setTxType] = useState<TransactionType>('expense');
@@ -73,10 +75,9 @@ export default function AddTransactionPage() {
   const [transferTargetAccountId, setTransferTargetAccountId] = useState('');
   const [transferTargetPerson, setTransferTargetPerson] = useState('');
 
-  // ── Fetch Data ────────────────────────────────────────────────────────────
+  // ── Fetch Data (silent background fetch for accounts & categories) ──────────
   const fetchData = useCallback(async () => {
-    if (!isAuthenticated) { setLoading(false); return; }
-    setLoading(true);
+    if (!isAuthenticated) return;
     try {
       const [accs, cats, iconMap] = await Promise.all([
         transactionRepository.fetchAccounts(),
@@ -92,13 +93,11 @@ export default function AddTransactionPage() {
 
       // Pre-select first account and category when not editing
       if (!isEdit) {
-        if (accs.length > 0) setAccountId(accs[0].id);
-        if (mappedCats.length > 0) setCategoryId(mappedCats[0].id);
+        if (accs.length > 0) setAccountId(prev => prev || accs[0].id);
+        if (mappedCats.length > 0) setCategoryId(prev => prev || mappedCats[0].id);
       }
     } catch (err) {
       console.error('[AddTransactionPage] fetchData error', err);
-    } finally {
-      setLoading(false);
     }
   }, [isAuthenticated, isEdit]);
 
@@ -107,14 +106,26 @@ export default function AddTransactionPage() {
     fetchData();
   }, [fetchData]);
 
-  // ── Pre-fill form when editing ─────────────────────────────────────────────
-  // This is a SEPARATE effect that only watches the 'edit' param.
-  // Expo Router reuses the same screen component between navigations,
-  // so we must reset form state and reload data when 'edit' changes.
+  // ── Pre-fill form when editing OR reset when adding ─────────────────────────
   useEffect(() => {
-    if (!isEdit || !edit) return;
+    if (!isEdit || !edit) {
+      // RESET to clean blank form for Add Transaction (Instant, no loader)
+      setEditLoading(false);
+      setTxType('expense');
+      setAmount('');
+      setMerchantName('');
+      setNote('');
+      setTransactionDateTime(getFormattedNow());
+      setTransferTargetType('account');
+      setTransferTargetAccountId('');
+      setTransferTargetPerson('');
+      if (accounts.length > 0) setAccountId(accounts[0].id);
+      if (categories.length > 0) setCategoryId(categories[0].id);
+      return;
+    }
 
-    // Reset form to blank first so old values don't flash
+    setEditLoading(true);
+    // Reset form first before prefilling to avoid stale flashes
     setTxType('expense');
     setAmount('');
     setMerchantName('');
@@ -126,7 +137,6 @@ export default function AddTransactionPage() {
 
     const prefill = async () => {
       try {
-        // Always fetch directly by ID — never rely on a cached list
         const tx = await transactionRepository.fetchTransactionById(String(edit));
         if (!tx) {
           console.warn('[AddTransactionPage] Transaction not found for edit ID:', edit);
@@ -134,7 +144,6 @@ export default function AddTransactionPage() {
         }
 
         setTxType(tx.type);
-        // tx.amount returned from the API is already in Rupees
         const rupees = Number(tx.amount || 0);
         setAmount(rupees % 1 === 0 ? String(rupees) : rupees.toFixed(2));
 
@@ -165,12 +174,13 @@ export default function AddTransactionPage() {
         }
       } catch (err) {
         console.error('[AddTransactionPage] edit prefill error', err);
+      } finally {
+        setEditLoading(false);
       }
     };
 
     prefill();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edit]);  // Only re-run when the 'edit' ID changes (NOT fetchData/isEdit)
+  }, [edit, isEdit, accounts, categories]);
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
@@ -257,11 +267,19 @@ export default function AddTransactionPage() {
     );
   };
 
-  if (loading) {
+  if (editLoading && isEdit) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} activeOpacity={0.8}>
+            <ArrowLeft size={22} color={Colors.dark.text} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Edit Transaction</Text>
+          <View style={styles.backBtn} />
+        </View>
+        <AddTransactionSkeleton />
+      </SafeAreaView>
     );
   }
 

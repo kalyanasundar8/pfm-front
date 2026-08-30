@@ -25,6 +25,7 @@ import { BalanceCard } from './components/BalanceCard';
 import { FilterModal } from './components/FilterModal';
 import { MonthPickerDropdown } from './components/MonthPickerDropdown';
 import { TransactionGroup } from './components/TransactionGroup';
+import { TransactionsSkeleton } from './components/TransactionsSkeleton';
 import { transactionRepository } from '../model/transaction.repository';
 
 export default function TransactionsScreen() {
@@ -123,11 +124,10 @@ export default function TransactionsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      vm.fetchData();
+      // Use silent background refresh so navigating back does not flash a loading skeleton
+      vm.fetchData(true);
     }, [vm.fetchData])
   );
-
-
 
   useEffect(() => {
     const checkSmsPermission = async () => {
@@ -145,19 +145,6 @@ export default function TransactionsScreen() {
     checkSmsPermission();
   }, []);
 
-  if (vm.loading) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
-    );
-  }
-
-  const totalTxCount = vm.groupedTransactions.reduce(
-    (sum, g) => sum + g.items.length,
-    0
-  );
-
   const displayName = user?.name ?? 'User';
   const initials = displayName
     .split(' ')
@@ -165,6 +152,27 @@ export default function TransactionsScreen() {
     .join('')
     .substring(0, 2)
     .toUpperCase();
+
+  if (vm.loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        {/* Navbar while loading */}
+        <View style={styles.navbar}>
+          <View style={styles.navLeft}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>{initials}</Text>
+            </View>
+          </View>
+        </View>
+        <TransactionsSkeleton />
+      </SafeAreaView>
+    );
+  }
+
+  const totalTxCount = vm.groupedTransactions.reduce(
+    (sum, g) => sum + g.items.length,
+    0
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>

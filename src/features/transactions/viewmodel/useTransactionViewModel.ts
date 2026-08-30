@@ -121,7 +121,7 @@ export interface TransactionViewModel {
 
   // ── Actions ───────────────────────────────────────────────────────────────
   isAuthenticated: boolean;
-  fetchData: () => Promise<void>;
+  fetchData: (silent?: boolean) => Promise<void>;
   handleAddTransaction: () => Promise<void>;
   formatCurrency: (paisa: number, maxFractionDigits?: number) => string;
 }
@@ -203,12 +203,13 @@ export function useTransactionViewModel(): TransactionViewModel {
   const [addCategoryModalVisible, setAddCategoryModalVisible] = useState(false);
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  // fetchData has a 500ms debounce + in-flight guard to prevent the
-  // useFocusEffect + useEffect([isAuthenticated]) from firing simultaneously.
+  // fetchData has a debounce + in-flight guard to prevent simultaneous calls.
+  // When silent = true (e.g. on screen focus revalidation), it does not flip setLoading(true)
+  // so existing data remains visible without flashing.
   const fetchDataTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFetchingRef = React.useRef(false);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (silent = false) => {
     if (!isAuthenticated) {
       setLoading(false);
       return;
@@ -217,16 +218,18 @@ export function useTransactionViewModel(): TransactionViewModel {
     // If already fetching, skip
     if (isFetchingRef.current) return;
 
-    // Debounce: cancel any pending call and wait 300ms
+    // Debounce: cancel any pending call and wait 150ms
     if (fetchDataTimerRef.current) clearTimeout(fetchDataTimerRef.current);
     await new Promise<void>(resolve => {
-      fetchDataTimerRef.current = setTimeout(resolve, 300);
+      fetchDataTimerRef.current = setTimeout(resolve, 150);
     });
     // After debounce, check again (another call may have set the flag)
     if (isFetchingRef.current) return;
 
     isFetchingRef.current = true;
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [txs, accs, cats, iconMap] = await Promise.all([
         transactionRepository.fetchTransactions(),

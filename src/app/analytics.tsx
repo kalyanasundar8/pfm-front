@@ -18,6 +18,7 @@ import { useTransactionViewModel } from '@/features/transactions/viewmodel/useTr
 import { useBudgetViewModel } from '@/features/budgets/viewmodel/useBudgetViewModel';
 import { MonthPickerDropdown } from '@/features/transactions/view/components/MonthPickerDropdown';
 import { AnalyticsCharts, ChartDataItem } from '@/features/analytics/view/components/AnalyticsCharts';
+import { AnalyticsSkeleton } from '@/features/analytics/view/components/AnalyticsSkeleton';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
@@ -39,8 +40,8 @@ export default function AnalyticsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      vmTx.fetchData();
-      vmBudget.fetchBudgetsData();
+      vmTx.fetchData(true);
+      vmBudget.fetchBudgetsData(true);
     }, [vmTx.fetchData, vmBudget.fetchBudgetsData])
   );
 
@@ -211,9 +212,19 @@ export default function AnalyticsScreen() {
 
   if (vmTx.loading || vmBudget.loading) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <View style={styles.navbar}>
+          <TouchableOpacity style={styles.navIconBtn} onPress={() => useUiStore.getState().setSidebarOpen(true)}>
+            <Menu size={22} color={Colors.dark.text} />
+          </TouchableOpacity>
+          <MonthPickerDropdown
+            selectedPeriod={vmTx.selectedPeriod}
+            onSelect={vmTx.setSelectedPeriod}
+            label={vmTx.periodLabel}
+          />
+        </View>
+        <AnalyticsSkeleton />
+      </SafeAreaView>
     );
   }
 

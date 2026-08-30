@@ -13,7 +13,7 @@ export interface AccountViewModel {
   totalLiabilityBalance: number;
   netWorth: number;
   isAuthenticated: boolean;
-  fetchAccounts: () => Promise<void>;
+  fetchAccounts: (silent?: boolean) => Promise<void>;
   formatCurrency: (paisa: number, maxFractionDigits?: number) => string;
 
   // Add Account Modal State
@@ -58,12 +58,14 @@ export function useAccountViewModel(): AccountViewModel {
     setBalance('');
   }, []);
 
-  const fetchAccounts = useCallback(async () => {
+  const fetchAccounts = useCallback(async (silent = false) => {
     if (!isAuthenticated) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const data = await accountRepository.fetchAccounts();
       setAccounts(data);

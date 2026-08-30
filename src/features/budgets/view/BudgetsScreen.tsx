@@ -4,7 +4,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus, Sliders } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBudgetViewModel } from '../viewmodel/useBudgetViewModel';
 import { BudgetProgressCard } from './components/BudgetProgressCard';
+import { BudgetsSkeleton } from './components/BudgetsSkeleton';
 
 export function BudgetsScreen() {
   const vm = useBudgetViewModel();
@@ -21,7 +21,7 @@ export function BudgetsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      vm.fetchBudgetsData();
+      vm.fetchBudgetsData(true);
     }, [vm.fetchBudgetsData])
   );
 
@@ -32,9 +32,14 @@ export function BudgetsScreen() {
 
   if (vm.loading) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <View style={styles.navbar}>
+          <View style={styles.navLeft}>
+            <Text style={styles.navbarTitle}>Budgets</Text>
+          </View>
+        </View>
+        <BudgetsSkeleton />
+      </SafeAreaView>
     );
   }
 

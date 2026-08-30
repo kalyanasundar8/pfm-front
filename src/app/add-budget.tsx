@@ -3,6 +3,7 @@
 // Supports both "create" and "edit" modes via ?edit=<budgetId> search param.
 
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   getCategoryIconMap,
   getFallbackIconName,
@@ -135,11 +136,24 @@ export default function AddBudgetPage() {
     }
   };
 
-  if (loading) {
+  if (loading && isEdit) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#1A73E8" />
-      </View>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} activeOpacity={0.8}>
+            <ArrowLeft size={22} color={Colors.dark.text} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Edit Budget Limit</Text>
+          <View style={styles.backBtn} />
+        </View>
+        <View style={{ padding: 16 }}>
+          <Skeleton width={110} height={16} borderRadius={4} style={{ marginBottom: 8 }} />
+          <Skeleton width="100%" height={48} borderRadius={10} style={{ marginBottom: 20 }} />
+          <Skeleton width={110} height={16} borderRadius={4} style={{ marginBottom: 8 }} />
+          <Skeleton width="100%" height={56} borderRadius={10} style={{ marginBottom: 24 }} />
+          <Skeleton width="100%" height={50} borderRadius={10} />
+        </View>
+      </SafeAreaView>
     );
   }
 
