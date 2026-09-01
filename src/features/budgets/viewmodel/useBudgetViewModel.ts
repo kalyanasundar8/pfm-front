@@ -35,6 +35,7 @@ export interface BudgetViewModel {
   selectedPeriod: { month: number; year: number };
   setSelectedPeriod: (period: { month: number; year: number }) => void;
   periodLabel: string;
+  monthParam: string;
   modalVisible: boolean;
   openModal: () => void;
   closeModal: () => void;
@@ -104,12 +105,12 @@ export function useBudgetViewModel(): BudgetViewModel {
         if (!isInSelectedMonth) continue;
         if (tx.type !== "expense") continue;
 
-        const catId = tx.category?.id;
+        const catId = tx.category?.id || (tx as any).category_id;
         if (!catId) continue;
 
         spentByCategory.set(
           catId,
-          (spentByCategory.get(catId) || 0) + tx.amount,
+          (spentByCategory.get(catId) || 0) + Number(tx.amount || 0),
         );
       }
 
@@ -241,6 +242,7 @@ export function useBudgetViewModel(): BudgetViewModel {
     selectedPeriod,
     setSelectedPeriod,
     periodLabel,
+    monthParam,
     modalVisible,
     openModal,
     closeModal,

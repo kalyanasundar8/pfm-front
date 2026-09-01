@@ -1,4 +1,6 @@
 import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { AppHeader } from '@/components/AppHeader';
+import { useAuthStore } from '@/store/auth';
 import { MonthPickerDropdown } from '@/features/transactions/view/components/MonthPickerDropdown';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus, Sliders } from 'lucide-react-native';
@@ -18,6 +20,7 @@ import { BudgetsSkeleton } from './components/BudgetsSkeleton';
 export function BudgetsScreen() {
   const vm = useBudgetViewModel();
   const router = useRouter();
+  const { user } = useAuthStore();
 
   useFocusEffect(
     useCallback(() => {
@@ -30,14 +33,22 @@ export function BudgetsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vm.isAuthenticated, vm.selectedPeriod]);
 
+  const displayName = user?.name ?? 'User';
+  const initials = displayName
+    .split(' ')
+    .map((w: string) => w[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+
   if (vm.loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-        <View style={styles.navbar}>
-          <View style={styles.navLeft}>
-            <Text style={styles.navbarTitle}>Budgets</Text>
-          </View>
-        </View>
+        <AppHeader
+          selectedPeriod={vm.selectedPeriod}
+          onSelectPeriod={vm.setSelectedPeriod}
+          periodLabel={vm.periodLabel}
+        />
         <BudgetsSkeleton />
       </SafeAreaView>
     );
@@ -53,19 +64,11 @@ export function BudgetsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* ── Navbar ────────────────────────────────────────────────────────── */}
-      <View style={styles.navbar}>
-        <View style={styles.navLeft}>
-          <Text style={styles.navbarTitle}>Budgets</Text>
-        </View>
-        <View style={styles.navRight}>
-          <MonthPickerDropdown
-            selectedPeriod={vm.selectedPeriod}
-            onSelect={vm.setSelectedPeriod}
-            label={vm.periodLabel}
-          />
-        </View>
-      </View>
+      <AppHeader
+        selectedPeriod={vm.selectedPeriod}
+        onSelectPeriod={vm.setSelectedPeriod}
+        periodLabel={vm.periodLabel}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* ── Overview Panel ─────────────────────────────────────────────── */}
@@ -106,7 +109,7 @@ export function BudgetsScreen() {
               <Text style={styles.emptySubtitle}>
                 Add a limit for any category to start tracking your monthly limits.
               </Text>
-              <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/add-budget')}>
+              <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push(`/add-budget?month=${vm.monthParam}`)}>
                 <Text style={styles.emptyBtnText}>Create Budget Limit</Text>
               </TouchableOpacity>
             </View>
@@ -115,7 +118,7 @@ export function BudgetsScreen() {
               <TouchableOpacity
                 key={b.id}
                 activeOpacity={0.85}
-                onPress={() => router.push(`/add-budget?edit=${b.id}`)}
+                onPress={() => router.push(`/add-budget?edit=${b.id}&month=${vm.monthParam}`)}
               >
                 <BudgetProgressCard budget={b} />
               </TouchableOpacity>
@@ -128,7 +131,7 @@ export function BudgetsScreen() {
       </ScrollView>
 
       {/* ── FAB — navigates to full-page Add Budget ─────────────────────── */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/add-budget')}>
+      <TouchableOpacity style={styles.fab} onPress={() => router.push(`/add-budget?month=${vm.monthParam}`)}>
         <Plus size={26} color="#FFFFFF" />
       </TouchableOpacity>
     </SafeAreaView>
@@ -159,18 +162,24 @@ const styles = StyleSheet.create({
   navLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flex: 1,
   },
-  navbarTitle: {
+  avatarCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.dark.backgroundSelected,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
     fontFamily: Fonts.sansBold,
-    fontSize: 16,
+    fontSize: 12,
     color: Colors.dark.text,
   },
   navRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   overviewSection: {
     backgroundColor: '#FFFFFF',

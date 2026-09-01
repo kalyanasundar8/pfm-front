@@ -1,8 +1,5 @@
-// ─── FilterModal (Notion-Styled Advanced Search Filters) ─────────────────────
+// ─── FilterModal (Aligned with Application Form Design System) ─────────────────────
 
-import { AnimatedModal } from '@/components/ui/animated-modal';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { Filter, X } from 'lucide-react-native';
 import React from 'react';
 import {
   ScrollView,
@@ -12,6 +9,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Filter, X, Calendar, IndianRupee } from 'lucide-react-native';
+import { AnimatedModal } from '@/components/ui/animated-modal';
+import { Colors, Fonts, Spacing } from '@/constants/theme';
 import type { Category } from '../../model/transaction.model';
 
 interface FilterModalProps {
@@ -53,96 +53,103 @@ export function FilterModal({
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleContainer}>
-            <Filter size={18} color={Colors.dark.text} />
+            <Filter size={18} color="#111827" />
             <Text style={styles.title}>Filter Transactions</Text>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity onPress={onClearAll} style={styles.clearBtn}>
+            <TouchableOpacity onPress={onClearAll} style={styles.clearBtn} activeOpacity={0.7}>
               <Text style={styles.clearBtnText}>Clear All</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={20} color={Colors.dark.text} />
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+              <X size={20} color="#6B7280" />
             </TouchableOpacity>
           </View>
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.form}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* 1. Date Range Filter */}
-          <Text style={styles.sectionLabel}>Date Range (YYYY-MM-DD)</Text>
-          <View style={styles.row}>
-            <View style={styles.inputCol}>
-              <Text style={styles.inputLabel}>Start Date</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={startDate}
-                onChangeText={setStartDate}
-              />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={styles.inputLabel}>End Date</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={Colors.dark.textSecondary}
-                value={endDate}
-                onChangeText={setEndDate}
-              />
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Date Range (YYYY-MM-DD)</Text>
+            <View style={styles.row}>
+              <View style={styles.inputCol}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Start Date (YYYY-MM-DD)"
+                  placeholderTextColor="#9CA3AF"
+                  value={startDate}
+                  onChangeText={setStartDate}
+                />
+              </View>
+              <View style={styles.inputCol}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="End Date (YYYY-MM-DD)"
+                  placeholderTextColor="#9CA3AF"
+                  value={endDate}
+                  onChangeText={setEndDate}
+                />
+              </View>
             </View>
           </View>
 
           {/* 2. Amount Range Filter */}
-          <Text style={styles.sectionLabel}>Amount Range (INR)</Text>
-          <View style={styles.row}>
-            <View style={styles.inputCol}>
-              <Text style={styles.inputLabel}>Min Amount</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 500"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                value={minAmount}
-                onChangeText={setMinAmount}
-              />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={styles.inputLabel}>Max Amount</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 1000"
-                placeholderTextColor={Colors.dark.textSecondary}
-                keyboardType="numeric"
-                value={maxAmount}
-                onChangeText={setMaxAmount}
-              />
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Amount Range (₹)</Text>
+            <View style={styles.row}>
+              <View style={styles.inputCol}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Min Amount (e.g. 500)"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="numeric"
+                  value={minAmount}
+                  onChangeText={setMinAmount}
+                />
+              </View>
+              <View style={styles.inputCol}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Max Amount (e.g. 5000)"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="numeric"
+                  value={maxAmount}
+                  onChangeText={setMaxAmount}
+                />
+              </View>
             </View>
           </View>
 
           {/* 3. Category Filter */}
-          <Text style={styles.sectionLabel}>Category</Text>
-          <View style={styles.categoryGrid}>
-            {categories.map((cat) => {
-              const isSelected = selectedFilterCategoryId === cat.id;
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
-                  onPress={() => setSelectedFilterCategoryId(isSelected ? '' : cat.id)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.categoryChipText, isSelected && styles.categoryChipTextSelected]}>
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Category</Text>
+            <View style={styles.chipsContainer}>
+              {categories.map((cat) => {
+                const isSelected = selectedFilterCategoryId === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    style={[styles.chip, isSelected && styles.chipSelected]}
+                    onPress={() => setSelectedFilterCategoryId(isSelected ? '' : cat.id)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                      {cat.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </ScrollView>
 
-        {/* Sticky footer — always visible per Android guidelines */}
+        {/* Sticky footer */}
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.applyBtn} onPress={onClose}>
+          <TouchableOpacity style={styles.applyBtn} onPress={onClose} activeOpacity={0.85}>
             <Text style={styles.applyText}>Apply Filters</Text>
           </TouchableOpacity>
         </View>
@@ -153,22 +160,23 @@ export function FilterModal({
 
 const styles = StyleSheet.create({
   sheet: {
-    backgroundColor: Colors.dark.backgroundElement,
-    borderTopLeftRadius: 16,        // Material Design bottom sheet
-    borderTopRightRadius: 16,
-    maxHeight: '75%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
+    maxHeight: '80%',
     width: '100%',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    elevation: 0,
+    shadowOpacity: 0,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.two,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
@@ -180,7 +188,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: Fonts.sansBold,
     fontSize: 16,
-    color: Colors.dark.text,
+    color: '#111827',
   },
   headerRight: {
     flexDirection: 'row',
@@ -193,97 +201,93 @@ const styles = StyleSheet.create({
   },
   clearBtnText: {
     fontFamily: Fonts.sansBold,
-    fontSize: 12,
+    fontSize: 13,
     color: '#EA4335',
   },
   closeBtn: {
-    padding: 2,
-  },
-  form: {
-    padding: Spacing.two,
-    gap: Spacing.two,
-    paddingBottom: Spacing.two,
+    padding: 4,
   },
   scroll: {
     flexShrink: 1,
   },
-  footer: {
-    padding: Spacing.two,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: Colors.dark.backgroundElement,
+  form: {
+    padding: 16,
+    gap: 18,
+    paddingBottom: 24,
   },
-  sectionLabel: {
-    fontFamily: Fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    color: Colors.dark.textSecondary,
-    marginTop: 8,
-    marginBottom: 4,
+  fieldGroup: {
+    gap: 8,
+  },
+  label: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 13,
+    color: '#111827',
   },
   row: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   inputCol: {
     flex: 1,
-    gap: 4,
-  },
-  inputLabel: {
-    fontFamily: Fonts.sans,
-    fontSize: 10,
-    color: Colors.dark.textSecondary,
   },
   input: {
-    height: 40,
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 5,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 5,                // design spec: 5px
-    paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    fontSize: 14,
     fontFamily: Fonts.sans,
-    fontSize: 13,
-    color: Colors.dark.text,
+    color: '#111827',
   },
-  categoryGrid: {
+  chipsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 16,
+    backgroundColor: '#F9F9FB',
+    padding: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  categoryChip: {
-    paddingVertical: 6,
+  chip: {
+    paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 5,                // design spec: 5px
+    borderRadius: 5,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
   },
-  categoryChipSelected: {
+  chipSelected: {
     borderColor: '#1A73E8',
-    backgroundColor: 'rgba(26,115,232,0.06)',
+    backgroundColor: '#EBF3FE',
   },
-  categoryChipText: {
+  chipText: {
     fontFamily: Fonts.sansMedium,
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
+    fontSize: 13,
+    color: '#4B5563',
   },
-  categoryChipTextSelected: {
+  chipTextSelected: {
     color: '#1A73E8',
     fontFamily: Fonts.sansBold,
   },
+  footer: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+  },
   applyBtn: {
-    backgroundColor: '#1A73E8',     // Brand blue primary style
-    height: 44,
-    borderRadius: 8,
+    height: 48,
+    backgroundColor: '#1A73E8',
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
   applyText: {
     fontFamily: Fonts.sansBold,
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
   },
 });

@@ -1,4 +1,6 @@
 import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { AppHeader } from '@/components/AppHeader';
+import { useAuthStore } from '@/store/auth';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
@@ -11,12 +13,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccountViewModel } from '../viewmodel/useAccountViewModel';
+import { useTransactionViewModel } from '@/features/transactions/viewmodel/useTransactionViewModel';
 import { AccountCard } from './components/AccountCard';
 import { AccountsSkeleton } from './components/AccountsSkeleton';
 
 export default function AccountsScreen() {
   const vm = useAccountViewModel();
+  const vmTx = useTransactionViewModel();
   const router = useRouter();
+  const { user } = useAuthStore();
 
   useFocusEffect(
     useCallback(() => {
@@ -29,14 +34,22 @@ export default function AccountsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vm.isAuthenticated]);
 
+  const displayName = user?.name ?? 'User';
+  const initials = displayName
+    .split(' ')
+    .map((w: string) => w[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+
   if (vm.loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-        <View style={styles.navbar}>
-          <View style={styles.navLeft}>
-            <Text style={styles.navbarTitle}>My Net Worth</Text>
-          </View>
-        </View>
+        <AppHeader
+          selectedPeriod={vmTx.selectedPeriod}
+          onSelectPeriod={vmTx.setSelectedPeriod}
+          periodLabel={vmTx.periodLabel}
+        />
         <AccountsSkeleton />
       </SafeAreaView>
     );
@@ -48,12 +61,11 @@ export default function AccountsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* ── Navbar (white bg) ────────────────────────────────────────────── */}
-      <View style={styles.navbar}>
-        <View style={styles.navLeft}>
-          <Text style={styles.navbarTitle}>My Net Worth</Text>
-        </View>
-      </View>
+      <AppHeader
+        selectedPeriod={vmTx.selectedPeriod}
+        onSelectPeriod={vmTx.setSelectedPeriod}
+        periodLabel={vmTx.periodLabel}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* ── Net Worth Section (white bg) ───────────────────────────────── */}
@@ -138,13 +150,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 8,
     backgroundColor: '#FFFFFF',
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#E5E7EB',
   },
   navLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+  },
+  avatarCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.dark.backgroundSelected,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 12,
+    color: Colors.dark.text,
   },
   navIconBtn: {
     width: 40,

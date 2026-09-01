@@ -58,32 +58,37 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
+import { ArrowLeftRight, Landmark, Search, Sliders, BarChart3 } from 'lucide-react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { SidebarDrawer } from '@/components/SidebarDrawer';
 import { Fonts } from '@/constants/theme';
 import { useUiStore } from '@/store/ui';
-import { Tabs, usePathname, useRouter, useSegments } from 'expo-router';
-import { ArrowLeftRight, Landmark, Search, Sliders } from 'lucide-react-native';
 
-function CustomTabButton({ onPress, Icon, label }: any) {
+function CustomTabButton({ label, Icon, path }: { label: string; Icon: any; path: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const focused = (
-    (label === 'Transactions' && pathname === '/') ||
-    (label === 'Accounts' && pathname === '/accounts') ||
-    (label === 'Budgets' && pathname === '/budgets') ||
-    (label === 'Reports' && pathname === '/analytics')
+    (path === '/' && pathname === '/') ||
+    (path === '/accounts' && pathname === '/accounts') ||
+    (path === '/budgets' && pathname === '/budgets') ||
+    (path === '/analytics' && pathname === '/analytics')
   );
 
   return (
     <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={onPress}
+      activeOpacity={0.85}
+      onPress={() => {
+        if (pathname !== path) {
+          router.push(path as any);
+        }
+      }}
       style={{
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        height: 60,
+        height: 54,
       }}
     >
       <View style={{ alignItems: 'center' }}>
@@ -105,25 +110,72 @@ function CustomTabButton({ onPress, Icon, label }: any) {
 
 /** Search button – navigates to dedicated search page */
 function SearchTabButton() {
+  const pathname = usePathname();
   const router = useRouter();
+  const focused = pathname === '/search';
+
   return (
     <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={() => router.push('/search')}
-      style={{ flex: 1, justifyContent: 'center', alignItems: 'center', height: 60 }}
+      activeOpacity={0.85}
+      onPress={() => {
+        if (pathname !== '/search') {
+          router.push('/search');
+        }
+      }}
+      style={{ flex: 1, justifyContent: 'center', alignItems: 'center', height: 54 }}
     >
-      <Search size={20} color="#8A8F98" />
+      <Search size={20} color={focused ? '#1A73E8' : '#8A8F98'} />
       <Text
         style={{
           fontFamily: Fonts.sansBold,
           fontSize: 10,
-          color: '#8A8F98',
+          color: focused ? '#1A73E8' : '#8A8F98',
           marginTop: 4,
         }}
       >
         Search
       </Text>
     </TouchableOpacity>
+  );
+}
+
+function BottomNavBar() {
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const { isAuthenticated } = useAuthStore();
+  const isAnyModalOpen = useUiStore((state) => state.filterModalVisible);
+
+  // Show bottom bar on primary tabs
+  const isMainTab = pathname === '/' || pathname === '/accounts' || pathname === '/budgets' || pathname === '/analytics';
+
+  if (!isAuthenticated || isAnyModalOpen || !isMainTab) {
+    return null;
+  }
+
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: '#FFFFFF',
+        borderTopWidth: 1,
+        borderTopColor: '#EBEBEB',
+        flexDirection: 'row',
+        height: 56 + (insets.bottom > 0 ? insets.bottom : 8),
+        paddingBottom: insets.bottom > 0 ? insets.bottom : 6,
+        paddingTop: 4,
+        elevation: 0,
+        shadowOpacity: 0,
+      }}
+    >
+      <CustomTabButton label="Transactions" Icon={ArrowLeftRight} path="/" />
+      <CustomTabButton label="Accounts" Icon={Landmark} path="/accounts" />
+      <CustomTabButton label="Budgets" Icon={Sliders} path="/budgets" />
+      <CustomTabButton label="Reports" Icon={BarChart3} path="/analytics" />
+      <SearchTabButton />
+    </View>
   );
 }
 
@@ -135,12 +187,8 @@ import { isSmsTrackingEnabled } from '@/utils/sms-auth';
 
 function AppLayout() {
   const { isAuthenticated, isChecking, checkSession } = useAuthStore();
-  const insets = useSafeAreaInsets();
   const segments = useSegments();
   const router = useRouter();
-
-  // Filter modal still uses bottom sheet overlay
-  const isAnyModalOpen = useUiStore((state) => state.filterModalVisible);
 
   const [loaded, error] = useFonts({
     InstrumentSans_400Regular,
@@ -155,45 +203,60 @@ function AppLayout() {
     checkSession();
   }, []);
 
+  // Background SMS listener management
   useEffect(() => {
-    if (isAuthenticated) {
-      // Reset the listener flag so it re-registers correctly after login/re-auth
-      resetSmsListenerFlag();
-      // Only start the SMS listener if the user had it enabled
-      isSmsTrackingEnabled().then((enabled) => {
-        if (enabled) {
-          startAutomaticSmsListener(useAuthStore.getState().token ?? undefined);
-        }
-      });
-    } else {
-      // Stop listener and polling when user logs out or is unauthenticated
-      stopAutomaticSmsListener();
+    let mounted = true;
+
+    async function manageSmsListener() {
+      if (!isAuthenticated) {
+        stopAutomaticSmsListener();
+        resetSmsListenerFlag();
+        return;
+      }
+
+      const trackingActive = await isSmsTrackingEnabled();
+      if (trackingActive && mounted) {
+        startAutomaticSmsListener(useAuthStore.getState().token ?? undefined);
+      } else {
+        stopAutomaticSmsListener();
+      }
     }
+
+    manageSmsListener();
+
+    return () => {
+      mounted = false;
+      stopAutomaticSmsListener();
+    };
   }, [isAuthenticated]);
 
-  // Monitor auth state and automatically redirect
   useEffect(() => {
-    if ((!loaded && !error) || isChecking) return;
-
-    const inAuthScreen = segments[0] === 'auth';
-
-    if (!isAuthenticated && !inAuthScreen) {
-      router.replace('/auth');
-    } else if (isAuthenticated && inAuthScreen) {
-      router.replace('/');
-    }
-  }, [isAuthenticated, isChecking, loaded, error, segments]);
-
-  useEffect(() => {
-    if ((loaded || error) && !isChecking) {
+    if (loaded || error) {
       SplashScreen.hideAsync().catch(() => { });
     }
-  }, [loaded, error, isChecking]);
+  }, [loaded, error]);
 
-  if ((!loaded && !error) || isChecking) {
+  // Auth gate navigation
+  useEffect(() => {
+    if (isChecking || !loaded) return;
+
+    const inAuthGroup = segments[0] === 'auth';
+
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace('/auth');
+    } else if (isAuthenticated && inAuthGroup) {
+      router.replace('/');
+    }
+  }, [isAuthenticated, isChecking, segments, loaded]);
+
+  if (!loaded && !error) {
+    return null;
+  }
+
+  if (isChecking) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.dark.background, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={Colors.dark.green} />
+        <ActivityIndicator size="large" color="#1A73E8" />
       </View>
     );
   }
@@ -203,148 +266,28 @@ function AppLayout() {
       <>
         <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
         {isAuthenticated && <AnimatedSplashOverlay />}
-        <Tabs
+        <Stack
           screenOptions={{
-            tabBarActiveTintColor: '#1A73E8',
-            tabBarInactiveTintColor: '#8A8F98',
-            tabBarStyle: {
-              backgroundColor: '#FFFFFF',
-              borderTopWidth: 1,
-              borderTopColor: '#EBEBEB',
-              shadowOpacity: 0,
-              elevation: 0,
-              height: 60 + insets.bottom,
-              paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-              paddingTop: 8,
-              // Dynamically hide the tab bar on the AuthScreen or when any modal is open
-              display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
-            },
-            tabBarLabelStyle: {
-              fontFamily: Fonts.sansBold,
-              fontSize: 10,
-            },
             headerShown: false,
+            animation: 'slide_from_right',
+            contentStyle: { backgroundColor: '#F9F9FB' },
           }}
         >
-          <Tabs.Screen
-            name="index"
-            options={{
-              title: 'Transactions',
-              tabBarButton: (props) => <CustomTabButton {...props} Icon={ArrowLeftRight} label="Transactions" />,
-              tabBarStyle: {
-                display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
-                backgroundColor: '#FFFFFF',
-                borderTopWidth: 1,
-                borderTopColor: '#EBEBEB',
-                shadowOpacity: 0,
-                elevation: 0,
-                height: 60 + insets.bottom,
-                paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-                paddingTop: 8,
-              }
-            }}
-          />
-          <Tabs.Screen
-            name="accounts"
-            options={{
-              title: 'Accounts',
-              tabBarButton: (props) => <CustomTabButton {...props} Icon={Landmark} label="Accounts" />,
-              tabBarStyle: {
-                display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
-                backgroundColor: '#FFFFFF',
-                borderTopWidth: 1,
-                borderTopColor: '#EBEBEB',
-                shadowOpacity: 0,
-                elevation: 0,
-                height: 60 + insets.bottom,
-                paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-                paddingTop: 8,
-              }
-            }}
-          />
-
-          <Tabs.Screen
-            name="budgets"
-            options={{
-              title: 'Budgets',
-              tabBarButton: (props) => <CustomTabButton {...props} Icon={Sliders} label="Budgets" />,
-              tabBarStyle: {
-                display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
-                backgroundColor: '#FFFFFF',
-                borderTopWidth: 1,
-                borderTopColor: '#EBEBEB',
-                shadowOpacity: 0,
-                elevation: 0,
-                height: 60 + insets.bottom,
-                paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-                paddingTop: 8,
-              }
-            }}
-          />
-          <Tabs.Screen
-            name="analytics"
-            options={{
-              title: 'Search',
-              tabBarButton: () => <SearchTabButton />,
-              tabBarStyle: {
-                display: (isAuthenticated && !isAnyModalOpen) ? 'flex' : 'none',
-                backgroundColor: '#FFFFFF',
-                borderTopWidth: 1,
-                borderTopColor: '#EBEBEB',
-                shadowOpacity: 0,
-                elevation: 0,
-                height: 60 + insets.bottom,
-                paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-                paddingTop: 8,
-              }
-            }}
-          />
-          <Tabs.Screen
-            name="add-transaction"
-            options={{ href: null }}
-          />
-          <Tabs.Screen
-            name="add-account"
-            options={{ href: null }}
-          />
-          <Tabs.Screen
-            name="add-budget"
-            options={{ href: null }}
-          />
-          <Tabs.Screen
-            name="manage-categories"
-            options={{ href: null }}
-          />
-          <Tabs.Screen
-            name="profile"
-            options={{ href: null }}
-          />
-          {/* Hide other files from the tab bar if they are created by expo-router auto-discovery */}
-          <Tabs.Screen
-            name="search"
-            options={{
-              href: null,
-            }}
-          />
-          <Tabs.Screen
-            name="explore"
-            options={{
-              href: null,
-            }}
-          />
-          <Tabs.Screen
-            name="settings"
-            options={{
-              href: null,
-            }}
-          />
-          <Tabs.Screen
-            name="auth"
-            options={{
-              href: null,
-            }}
-          />
-        </Tabs>
+          <Stack.Screen name="index" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="accounts" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="budgets" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="analytics" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="add-transaction" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="add-account" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="add-budget" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="manage-categories" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="search" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="explore" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="auth" options={{ animation: 'fade' }} />
+        </Stack>
+        <BottomNavBar />
         <SidebarDrawer />
       </>
     </ThemeProvider>

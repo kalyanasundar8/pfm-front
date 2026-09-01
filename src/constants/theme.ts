@@ -91,7 +91,7 @@ export const Spacing = {
   borderRadiusElement: 5,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+export const BottomTabInset = Platform.select({ ios: 84, android: 88 }) ?? 88;
 export const MaxContentWidth = 800;
 
 export const ButtonSystem = {

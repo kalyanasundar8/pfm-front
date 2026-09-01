@@ -449,7 +449,10 @@ export async function processAndUploadBankMessage(
 // ─── Source 0: Native readInbox via ContentResolver (primary fetch path) ─────
 async function readNativeInbox(
   ctx: SmsUploadContext,
-  processedIds: string[] = []
+  processedIds: string[] = [],
+  selectedPeriod?: SyncSmsPeriod,
+  minDate?: number,
+  maxDate?: number
 ): Promise<{ found: number; uploaded: number; newProcessedIds: string[] }> {
   if (!SmsStorageModule?.readInbox) {
     console.log('[Bank SMS] SmsStorageModule.readInbox not available (needs EAS APK build).');
@@ -457,8 +460,8 @@ async function readNativeInbox(
   }
 
   try {
-    const minDate = Date.now() - 30 * 24 * 60 * 60 * 1000; // last 30 days
-    const jsonStr: string = await SmsStorageModule.readInbox(minDate, 300);
+    const startTs = minDate ?? (Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const jsonStr: string = await SmsStorageModule.readInbox(startTs, 300);
     const messages: Array<{ id: string; address: string; body: string; date: number }> =
       JSON.parse(jsonStr);
 
@@ -469,6 +472,10 @@ async function readNativeInbox(
     const newProcessedIds = [...processedIds];
 
     for (const msg of messages) {
+      // Filter by maxDate if provided
+      if (maxDate && msg.date > maxDate) continue;
+      if (minDate && msg.date < minDate) continue;
+
       const body = msg.body || '';
       if (!body) continue;
 
@@ -476,7 +483,18 @@ async function readNativeInbox(
       const parsed = parseBankMessage(body, msg.date);
       if (!parsed) continue; // not a bank SMS — skip
 
-      found++; // Valid bank SMS found in inbox
+      // If user specified a selected month/year, only import messages matching that calendar month
+      if (selectedPeriod) {
+        const txDate = parsed.transactionDate || (msg.date ? new Date(msg.date) : null);
+        if (txDate) {
+          if (txDate.getMonth() !== selectedPeriod.month || txDate.getFullYear() !== selectedPeriod.year) {
+            console.log(`[Bank SMS] Skipping SMS from different month (${txDate.getMonth() + 1}/${txDate.getFullYear()} vs target ${selectedPeriod.month + 1}/${selectedPeriod.year})`);
+            continue;
+          }
+        }
+      }
+
+      found++; // Valid bank SMS found in inbox for this month
 
       // Content-based dedup key: amount + transaction date + type (prevents double-import)
       const dateKey = parsed.transactionDate
@@ -512,7 +530,8 @@ async function readNativeInbox(
 // ─── Source 1: SmsStorageModule pending queue (filled by BroadcastReceiver) ───
 async function processPendingNativeSms(
   ctx: SmsUploadContext,
-  processedIds: string[] = []
+  processedIds: string[] = [],
+  selectedPeriod?: SyncSmsPeriod
 ): Promise<{ uploaded: number; newProcessedIds: string[] }> {
   if (!SmsStorageModule?.getPendingSms) return { uploaded: 0, newProcessedIds: processedIds };
   try {
@@ -529,6 +548,15 @@ async function processPendingNativeSms(
       if (!msg.body) continue;
       const parsed = parseBankMessage(msg.body, msg.timestamp);
       if (!parsed) continue;
+
+      if (selectedPeriod) {
+        const txDate = parsed.transactionDate || (msg.timestamp ? new Date(msg.timestamp) : null);
+        if (txDate) {
+          if (txDate.getMonth() !== selectedPeriod.month || txDate.getFullYear() !== selectedPeriod.year) {
+            continue;
+          }
+        }
+      }
 
       const dateKey = parsed.transactionDate
         ? parsed.transactionDate.toISOString().substring(0, 10)
@@ -558,11 +586,17 @@ async function processPendingNativeSms(
 }
 
 // ─── Source 2: react-native-get-sms-android inbox reading ────────────────────
+export interface SyncSmsPeriod {
+  month: number; // 0-indexed (0 = Jan, 11 = Dec)
+  year: number;
+}
+
 const PROCESSED_MSG_IDS_KEY = 'pfm_processed_sms_ids';
 let isScanRunning = false;
 
 export async function syncSmsInbox(
-  token?: string
+  token?: string,
+  selectedPeriod?: SyncSmsPeriod
 ): Promise<{ found: number; uploaded: number }> {
   if (Platform.OS !== 'android') return { found: 0, uploaded: 0 };
   if (isScanRunning) return { found: 0, uploaded: 0 };
@@ -573,23 +607,37 @@ export async function syncSmsInbox(
     ? { Authorization: `Bearer ${effectiveToken}` }
     : {};
 
+  // Compute exact timestamp bounds for selected month
+  let minDate: number;
+  let maxDate: number;
+  if (selectedPeriod) {
+    minDate = new Date(selectedPeriod.year, selectedPeriod.month, 1, 0, 0, 0, 0).getTime();
+    maxDate = new Date(selectedPeriod.year, selectedPeriod.month + 1, 0, 23, 59, 59, 999).getTime();
+    console.log(`[Bank SMS] Syncing inbox strictly for month=${selectedPeriod.month + 1}/${selectedPeriod.year} (from ${new Date(minDate).toISOString()} to ${new Date(maxDate).toISOString()})`);
+  } else {
+    minDate = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    maxDate = Date.now();
+  }
+
   try {
     // ── Fetch accounts & categories ONCE for the entire sync session ────────────
     let accounts: any[] = [];
     let categories: any[] = [];
 
-    // Helper: fetch with one 429 retry (waits 5s before retrying)
-    const fetchWithRetry = async (url: string) => {
-      try {
-        return await api.get(url, { headers });
-      } catch (e: any) {
-        if (e?.response?.status === 429) {
-          console.log(`[Bank SMS] 429 on ${url}, retrying in 5s...`);
-          await new Promise(r => setTimeout(r, 5000));
+    const fetchWithRetry = async (url: string, maxAttempts = 3) => {
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
           return await api.get(url, { headers });
+        } catch (e: any) {
+          if (e?.response?.status === 429 && attempt < maxAttempts) {
+            console.log(`[Bank SMS] Got 429 on ${url}, waiting ${attempt * 1000}ms before retry ${attempt + 1}...`);
+            await new Promise(r => setTimeout(r, attempt * 1000));
+            continue;
+          }
+          throw e;
         }
-        throw e;
       }
+      throw new Error(`Failed to fetch ${url} after ${maxAttempts} attempts`);
     };
 
     try {
@@ -608,7 +656,6 @@ export async function syncSmsInbox(
       isScanRunning = false;
       return { found: 0, uploaded: 0 };
     }
-
 
     // Create fallback account if user has none yet
     if (accounts.length === 0) {
@@ -637,8 +684,6 @@ export async function syncSmsInbox(
     const ctx: SmsUploadContext = { accounts, categories, headers };
 
     // ── Build active dedup set directly from existing database transactions ─────
-    // This guarantees that if the user deletes all transactions from DB, sync will
-    // immediately re-parse and import all inbox SMS without being blocked by stale cache.
     let existingTxs: any[] = [];
     try {
       const txRes = await fetchWithRetry('/transactions?limit=500');
@@ -654,7 +699,6 @@ export async function syncSmsInbox(
         processedIds.push(`ref_${tx.upi_ref}`);
       }
       if (tx.transaction_date && tx.amount !== undefined) {
-        // tx.amount returned from API is in Rupees (e.g. 75 or 75.00), convert to paisa for key
         const paisa = Math.round(Number(tx.amount) * 100);
         const dateKey = String(tx.transaction_date).substring(0, 10);
         processedIds.push(`${paisa}_${dateKey}_${tx.type}`);
@@ -662,19 +706,19 @@ export async function syncSmsInbox(
     }
     console.log(`[Bank SMS] Active DB dedup set built: ${processedIds.length} keys from ${existingTxs.length} existing transactions.`);
 
-    // ── Source 0: Native ContentResolver inbox read (primary — works in EAS APK) ──
-    const nativeResult = await readNativeInbox(ctx, processedIds);
+    // ── Source 0: Native ContentResolver inbox read (primary) ──────────────────
+    const nativeResult = await readNativeInbox(ctx, processedIds, selectedPeriod, minDate, maxDate);
 
     let totalFound = nativeResult.found;
     let totalUploaded = nativeResult.uploaded;
     let mergedProcessedIds = nativeResult.newProcessedIds;
 
-    // ── Source 1: Drain pending queue from BroadcastReceiver (background SMS) ──
-    const pendingResult = await processPendingNativeSms(ctx, mergedProcessedIds);
+    // ── Source 1: Drain pending queue from BroadcastReceiver ───────────────────
+    const pendingResult = await processPendingNativeSms(ctx, mergedProcessedIds, selectedPeriod);
     totalUploaded += pendingResult.uploaded;
     mergedProcessedIds = pendingResult.newProcessedIds;
 
-    // ── Source 2: react-native-get-sms-android (secondary fallback) ─────────
+    // ── Source 2: react-native-get-sms-android (secondary fallback) ────────────
     if (totalFound === 0) {
       try {
         let SmsAndroid: any = null;
@@ -686,10 +730,9 @@ export async function syncSmsInbox(
         } catch (_) {}
 
         if (SmsAndroid && typeof SmsAndroid.list === 'function') {
-          const minDate = Date.now() - 30 * 24 * 60 * 60 * 1000;
           await new Promise<void>((resolve2) => {
             SmsAndroid.list(
-              JSON.stringify({ box: 'inbox', minDate, maxCount: 200 }),
+              JSON.stringify({ box: 'inbox', minDate, maxDate, maxCount: 200 }),
               (fail: string) => {
                 console.warn('[Bank SMS] Fallback inbox read failed:', fail);
                 resolve2();
@@ -699,10 +742,23 @@ export async function syncSmsInbox(
                   const messages: any[] = JSON.parse(smsList);
                   console.log(`[Bank SMS] Fallback scan: ${count} messages`);
                   for (const msg of messages) {
+                    if (maxDate && msg.date > maxDate) continue;
+                    if (minDate && msg.date < minDate) continue;
+
                     const body: string = msg.body || '';
                     if (!body) continue;
                     const parsed = parseBankMessage(body, msg.date);
                     if (!parsed) continue;
+
+                    // Strictly check selected month
+                    if (selectedPeriod) {
+                      const txDate = parsed.transactionDate || (msg.date ? new Date(msg.date) : null);
+                      if (txDate) {
+                        if (txDate.getMonth() !== selectedPeriod.month || txDate.getFullYear() !== selectedPeriod.year) {
+                          continue;
+                        }
+                      }
+                    }
 
                     const dateKey = parsed.transactionDate
                       ? parsed.transactionDate.toISOString().substring(0, 10)

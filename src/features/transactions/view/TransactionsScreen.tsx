@@ -1,4 +1,5 @@
 import { BottomTabInset, ButtonSystem, Colors, Fonts, Spacing } from '@/constants/theme';
+import { AppHeader } from '@/components/AppHeader';
 import { useAuthStore } from '@/store/auth';
 import { useUiStore } from '@/store/ui';
 import { requestSmsPermission } from '@/utils/sms-auth';
@@ -53,23 +54,23 @@ export default function TransactionsScreen() {
           return;
         }
 
-        const result = await syncSmsInbox(token ?? undefined);
+        const result = await syncSmsInbox(token ?? undefined, vm.selectedPeriod);
         await vm.fetchData();
 
         if (showFeedback) {
           if (result.uploaded > 0) {
             Alert.alert(
               '✅ Transactions Synced',
-              `Successfully imported ${result.uploaded} new transaction${result.uploaded > 1 ? 's' : ''} from your bank SMS!`
+              `Successfully imported ${result.uploaded} new transaction${result.uploaded > 1 ? 's' : ''} for ${vm.periodLabel} from your bank SMS!`
             );
           } else if (result.found === 0) {
             Alert.alert(
               'No Transactions Found',
-              'No bank or UPI transaction messages were found in the last 30 days of your SMS inbox.'
+              `No bank or UPI transaction messages were found in your SMS inbox for ${vm.periodLabel}.`
             );
           } else {
             // found > 0 but uploaded = 0 → all already existed (up to date)
-            Alert.alert('✅ Up to Date', 'All your bank transactions are already synced.');
+            Alert.alert('✅ Up to Date', `All your bank transactions for ${vm.periodLabel} are already synced.`);
           }
         }
       } else {
@@ -92,7 +93,7 @@ export default function TransactionsScreen() {
   const handleClearAndResync = () => {
     Alert.alert(
       '🗑️ Clear SMS Transactions?',
-      'This will DELETE all bank-SMS-imported transactions (amounts may be wrong from old data) and re-import them with correct amounts.\n\nManually added transactions will NOT be affected.',
+      `This will DELETE all bank-SMS-imported transactions and re-import them for ${vm.periodLabel} with correct amounts.\n\nManually added transactions will NOT be affected.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -104,11 +105,11 @@ export default function TransactionsScreen() {
               const deleted = await transactionRepository.bulkDeleteSmsTransactions();
               console.log(`[ClearResync] Deleted ${deleted} old SMS transactions`);
               await clearSmsProcessedCache();
-              const result = await syncSmsInbox(token ?? undefined);
+              const result = await syncSmsInbox(token ?? undefined, vm.selectedPeriod);
               await vm.fetchData();
               Alert.alert(
                 '✅ Done!',
-                `Cleared ${deleted} old transaction${deleted !== 1 ? 's' : ''} and imported ${result.uploaded} fresh transaction${result.uploaded !== 1 ? 's' : ''} with correct amounts.`
+                `Cleared ${deleted} old transaction${deleted !== 1 ? 's' : ''} and imported ${result.uploaded} fresh transaction${result.uploaded !== 1 ? 's' : ''} for ${vm.periodLabel}.`
               );
             } catch (err) {
               console.error('[ClearResync] Error:', err);
@@ -156,14 +157,7 @@ export default function TransactionsScreen() {
   if (vm.loading) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-        {/* Navbar while loading */}
-        <View style={styles.navbar}>
-          <View style={styles.navLeft}>
-            <View style={styles.avatarCircle}>
-              <Text style={styles.avatarText}>{initials}</Text>
-            </View>
-          </View>
-        </View>
+        <AppHeader />
         <TransactionsSkeleton />
       </SafeAreaView>
     );
@@ -176,52 +170,16 @@ export default function TransactionsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* ── Navbar ────────────────────────────────────────────────────────── */}
-      <View style={styles.navbar}>
-        {/* Left: avatar + name */}
-        <View style={styles.navLeft}>
-          <TouchableOpacity
-            style={styles.avatarCircle}
-            onPress={() => router.push('/profile')}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.avatarText}>{initials}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Right: reports + filter icons */}
-        <View style={styles.navRight}>
-          {/* Center: month picker */}
-          <MonthPickerDropdown
-            selectedPeriod={vm.selectedPeriod}
-            onSelect={vm.setSelectedPeriod}
-            label={vm.periodLabel}
-          />
-          <TouchableOpacity
-            style={styles.navIconBtn}
-            onPress={() => handleFetchTransactionsFromSms(true)}
-            onLongPress={handleClearAndResync}
-            delayLongPress={600}
-            disabled={isFetchingSms}
-            activeOpacity={0.7}
-          >
-            {isFetchingSms ? (
-              <ActivityIndicator size="small" color="#1A73E8" />
-            ) : (
-              <RefreshCw size={18} color="#1A73E8" />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.navIconBtn} onPress={() => router.push('/analytics')}>
-            <BarChart3 size={18} color={Colors.dark.text} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.navIconBtn}
-            onPress={() => useUiStore.getState().setFilterModalVisible(true)}
-          >
-            <SlidersHorizontal size={18} color={Colors.dark.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <AppHeader
+        selectedPeriod={vm.selectedPeriod}
+        onSelectPeriod={vm.setSelectedPeriod}
+        periodLabel={vm.periodLabel}
+        showSync={true}
+        isSyncing={isFetchingSms}
+        onSync={() => handleFetchTransactionsFromSms(true)}
+        onClearAndResync={handleClearAndResync}
+        showFilter={true}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

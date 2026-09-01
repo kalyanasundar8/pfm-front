@@ -131,11 +131,11 @@ export function SidebarDrawer() {
           <Text style={styles.sectionLabel}>Navigation</Text>
 
           <TouchableOpacity
-            style={[styles.menuItem, currentTab === 'index' && styles.menuItemActive]}
+            style={[styles.menuItem, (currentTab as string) === 'index' && styles.menuItemActive]}
             onPress={() => navigateTo('/')}
           >
-            <ArrowLeftRight size={18} color={currentTab === 'index' ? '#1A73E8' : '#4B5563'} />
-            <Text style={[styles.menuItemText, currentTab === 'index' && styles.menuItemTextActive]}>
+            <ArrowLeftRight size={18} color={(currentTab as string) === 'index' ? '#1A73E8' : '#4B5563'} />
+            <Text style={[styles.menuItemText, (currentTab as string) === 'index' && styles.menuItemTextActive]}>
               Transactions
             </Text>
           </TouchableOpacity>

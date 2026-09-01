@@ -34,15 +34,17 @@ import type { Budget } from '@/features/budgets/model/budget.model';
 
 export default function AddBudgetPage() {
   const router = useRouter();
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, month } = useLocalSearchParams<{ edit?: string; month?: string }>();
   const isEdit = !!edit;
   const { isAuthenticated } = useAuthStore();
 
   const now = new Date();
-  const monthParam = useMemo(() => {
+  const fallbackMonthParam = useMemo(() => {
     const m = String(now.getMonth() + 1).padStart(2, '0');
     return `${now.getFullYear()}-${m}-01`;
   }, []);
+
+  const monthParam = typeof month === 'string' && month ? month : fallbackMonthParam;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [existingBudgets, setExistingBudgets] = useState<Budget[]>([]);

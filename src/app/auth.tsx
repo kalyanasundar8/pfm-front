@@ -1,6 +1,6 @@
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/store/auth';
-import { Ionicons } from '@expo/vector-icons';
+import { ArrowLeft, AlertCircle } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -353,7 +353,7 @@ export default function AuthScreen() {
         {step !== 'identify' && (
           <View style={styles.backHeader}>
             <TouchableOpacity onPress={handleBack} style={styles.backButton} activeOpacity={0.7}>
-              <Ionicons name="arrow-back" size={24} color="#000000" />
+              <ArrowLeft size={24} color="#000000" />
             </TouchableOpacity>
           </View>
         )}
@@ -411,7 +411,7 @@ export default function AuthScreen() {
                   />
                   {error ? (
                     <View style={styles.inlineErrorContainer}>
-                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <AlertCircle size={14} color="#DC2626" />
                       <Text style={styles.inlineErrorText}>{error}</Text>
                     </View>
                   ) : (
@@ -454,7 +454,7 @@ export default function AuthScreen() {
                   />
                   {error && (
                     <View style={styles.inlineErrorContainer}>
-                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <AlertCircle size={14} color="#DC2626" />
                       <Text style={styles.inlineErrorText}>{error}</Text>
                     </View>
                   )}
@@ -491,7 +491,7 @@ export default function AuthScreen() {
                   />
                   {error && (
                     <View style={styles.inlineErrorContainer}>
-                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <AlertCircle size={14} color="#DC2626" />
                       <Text style={styles.inlineErrorText}>{error}</Text>
                     </View>
                   )}
@@ -529,7 +529,7 @@ export default function AuthScreen() {
                   />
                   {error && (
                     <View style={styles.inlineErrorContainer}>
-                      <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                      <AlertCircle size={14} color="#DC2626" />
                       <Text style={styles.inlineErrorText}>{error}</Text>
                     </View>
                   )}
